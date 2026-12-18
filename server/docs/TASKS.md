@@ -8,54 +8,53 @@ Stack: NestJS 12 (Express), Prisma, PostgreSQL 16, Zod, Vitest. Single company, 
 ---
 
 ## Phase 1: Foundation: Auth, RBAC, Event Log
-Spec: [specs/2026-12-18-foundation-design.md](specs/2026-12-18-foundation-design.md)
+Spec: [specs/2026-12-18-foundation-design.md](specs/2026-12-18-foundation-design.md) · Plan: [plans/2026-12-18-phase-1-foundation.md](plans/2026-12-18-phase-1-foundation.md)
+
+Legend: `[x]` verified (unit tests, plus a smoke test of the running API) · `[ ]` **built, awaiting DB verification**: the code is written, but it touches Postgres and is covered by `test/foundation.e2e-spec.ts`, which runs once `TEST_DATABASE_URL` is set.
 
 ### 1.1 Setup
-- [ ] `@nestjs/config` with an env schema validated by Zod
-- [ ] Prisma + Postgres 16, `PrismaService` (one client), `citext` and `ltree` extensions
-- [ ] Two DB roles: owner (migrations) and app (runtime, least privilege)
-- [ ] Global error shape `{ statusCode, message, errorCode, requestId }` and a request-ID middleware
-- [ ] Testcontainers e2e harness (real migrations on Postgres 16)
+- [x] `@nestjs/config` with an env schema validated by Zod
+- [ ] Prisma 7 + Postgres 16, `PrismaService` (one client), init migration *(built; awaiting DB)*
+- [x] ~~Two DB roles~~: replaced by the append-only trigger on `audit_log` (a simplification noted in the spec; the trigger is tracked under 1.2)
+- [x] Global error shape `{ statusCode, message, errorCode, requestId }` and a request-ID middleware
+- [ ] e2e harness on a real Postgres (`TEST_DATABASE_URL`, reset per run), 36 tests *(written; awaiting DB)*
 
 ### 1.2 Event log
-- [ ] Monthly-partitioned `audit_log` table, plus a DEFAULT partition and indexes
-- [ ] `audit_row()` trigger with secret columns removed and changed-only `after` on UPDATE
-- [ ] Prisma extension that sets `app.actor_id`, `app.request_id`, `app.ip` and `app.user_agent` in each write transaction
-- [ ] `SYSTEM` actor when none is set (scripts, jobs, raw SQL)
-- [ ] App role limited to INSERT/SELECT on `audit_log` (verified by test)
-- [ ] `AuditService.log()` for app events
-- [ ] `audit_maintain()` and a daily job: create future partitions, drop those older than 12 months
-- [ ] `GET /audit-logs` with filters and cursor paging (`audit.view`)
+- [ ] Monthly-partitioned `audit_log` table, plus a DEFAULT partition and indexes *(built; awaiting DB)*
+- [ ] `audit_row()` trigger: secrets redacted, changed-only `before`/`after` on UPDATE *(built; awaiting DB)*
+- [x] Prisma extension that sets `app.actor_id`, `app.request_id`, `app.ip` and `app.user_agent` in each write transaction
+- [ ] `SYSTEM` actor when none is set (scripts, jobs, raw SQL) *(built; awaiting DB)*
+- [ ] Append-only: UPDATE/DELETE/TRUNCATE refused *(built; awaiting DB)*
+- [x] `AuditService.log()` for app events, plus the auth events (login, logout, reset, MFA) mapped automatically
+- [ ] `audit_maintain()` and a daily job: create future partitions, drop those older than 12 months *(built; awaiting DB)*
+- [x] `GET /audit-logs` with filters and cursor paging (`audit.view`)
 
 ### 1.3 RBAC
-- [ ] `PERMISSIONS` constant and `GET /permissions`
-- [ ] Role model with `isSystem`, `permissions[]` and `dataScope`
-- [ ] Seed built-in roles: Admin, Manager, Salesperson, Viewer
-- [ ] Roles CRUD: built-in roles locked (403), custom roles editable, a role in use cannot be deleted (409)
-- [ ] `POST /roles/:id/clone`
-- [ ] `@Can(PermissionPolicy, '<code>')` policy, deny by default
-- [ ] `scopeWhere(user)` for OWN / DEPT / DEPT_TREE / ALL
-- [ ] Last-Admin protection (in a transaction)
+- [x] `PERMISSIONS` constant and `GET /permissions`
+- [x] Role model with `isSystem`, `permissions[]` and `dataScope`
+- [ ] Seed built-in roles (Admin, Manager, Salesperson, Viewer) and the first admin, `npm run seed` *(built; awaiting DB)*
+- [x] Roles CRUD: built-in roles locked (403), custom roles editable, a role in use cannot be deleted (409), unknown codes 400
+- [x] `POST /roles/:id/clone`
+- [x] `@RequirePermission(...)` → `PermissionPolicy`, deny by default (startup reports no unchecked routes)
+- [x] `scopeWhere(user)` for OWN / DEPT / DEPT_TREE / ALL
+- [x] Last-admin protection (advisory lock + check after the write, in one transaction)
 
 ### 1.4 Departments
-- [ ] Department tree with an `ltree` path, CRUD (`department.manage`)
-- [ ] Moving a department re-paths its whole subtree in one statement
+- [x] Department tree (`parentId` + recursive CTE), CRUD (`department.manage`)
+- [x] Moving a department under itself or its own subtree is refused (400)
 
 ### 1.5 Users and authentication
-- [ ] Users CRUD (`user.manage`): create = invite, disable/enable revokes sessions
-- [ ] System mail via `@nestjs/mail` (SMTP from env)
-- [ ] Invite email with a 72h hashed token, and resend-invite
-- [ ] Accept invite by setting a password
-- [ ] Email/password login (timing-safe) and logout
-- [ ] Google OIDC sign-in, invited or active emails only
-- [ ] Forgot/reset password (1h token, revokes sessions)
-- [ ] Session cookie (httpOnly, Secure, SameSite=Lax), CSRF, idle timeout
-- [ ] Rate limits on login, forgot-password and invite-accept
-- [ ] `GET /me` with role, permissions and data scope
-- [ ] Optional TOTP 2FA
-
----
-
+- [x] Users CRUD (`user.manage`): create = invite, disable revokes sessions, enable, resend-invite
+- [x] System mail via `@nestjs/mail` (SMTP from env; written to the log when `SMTP_HOST` is unset)
+- [ ] Invite email with a 72h hashed single-use token *(built; awaiting DB)*
+- [ ] Accept invite by setting a password, then signed in *(built; awaiting DB)*
+- [x] Email/password login (timing-safe, same 401 for every failure, failures logged) and logout
+- [x] Google OIDC sign-in, invited or active emails only (404 when not configured)
+- [ ] Forgot/reset password (1h single-use link, ends every session) *(built; awaiting DB)*
+- [x] Session cookie (httpOnly, Secure, SameSite=Lax), CSRF (cross-site POST → 403), 30m idle / 7d absolute
+- [x] Rate limits on auth routes, per IP and per email (11th request/min → 429)
+- [ ] `GET /me` with role, permissions, data scope and MFA status *(built; awaiting DB)*
+- [ ] Optional TOTP 2FA: enroll, confirm + recovery codes, verify at login, disable with a code *(built; awaiting DB)*
 ## Phase 2: Settings and dropdown lists
 - [ ] Company settings
 - [ ] Dropdown lists: Type, Source, Grade, Business type, Country
