@@ -96,4 +96,54 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
       await anon().get('/lookups/grade').expect(401);
     });
   });
+
+  describe('company settings', () => {
+    it('branding is public; full settings need sign-in; changes need settings.manage and are logged', async () => {
+      expect(
+        (await anon().get('/settings/branding').expect(200)).body.data,
+      ).toEqual({ crmName: 'TopCity Light CRM', logoUrl: null });
+      await anon().get('/settings').expect(401);
+      expect(
+        (await as(salesCookie).get('/settings').expect(200)).body.data,
+      ).toMatchObject({ timezone: 'Asia/Kolkata' });
+      await as(salesCookie).patch('/settings', { crmName: 'Nope' }).expect(403);
+
+      const res = await as(adminCookie)
+        .patch('/settings', {
+          crmName: 'TopCity CRM',
+          timezone: 'Asia/Dubai',
+          countryCode: 'ae',
+        })
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        crmName: 'TopCity CRM',
+        timezone: 'Asia/Dubai',
+        countryCode: 'AE',
+      });
+      expect(
+        await lastAudit({ entity: 'company_settings', action: 'UPDATE' }),
+      ).toMatchObject({
+        actorId: adminId,
+        after: {
+          crm_name: 'TopCity CRM',
+          timezone: 'Asia/Dubai',
+          country_code: 'AE',
+        },
+      });
+    });
+
+    it('rejects bad values with per-field details', async () => {
+      const res = await as(adminCookie)
+        .patch('/settings', {
+          timezone: 'Mars/Base',
+          logoUrl: 'http://x.test/l.png',
+          countryCode: 'XX',
+        })
+        .expect(400);
+      expect(errorOf(res)).toBe('VALIDATION_ERROR');
+      expect(
+        res.body.details.map((d: { field: string }) => d.field).sort(),
+      ).toEqual(['countryCode', 'logoUrl', 'timezone']);
+    });
+  });
 });
