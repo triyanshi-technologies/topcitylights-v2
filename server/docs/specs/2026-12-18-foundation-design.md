@@ -22,6 +22,11 @@ Changes from the 18 Dec 2026 tech stack report:
 
 Unchanged: Prisma + PostgreSQL 16, Redis + BullMQ (added when the Email sub-project needs it), Zod validation, Vitest + Supertest + Testcontainers.
 
+### Simplifications made during planning (same guarantees)
+- **Department tree:** `parentId` plus a recursive CTE instead of `ltree`. Prisma can't query `ltree`, and the tree is small. Wherever this spec says `path`, read it as "subtree from the CTE".
+- **Email:** trimmed and lowercased at the API boundary, with a plain unique index, instead of `citext`.
+- **Append-only audit log:** a `BEFORE UPDATE/DELETE/TRUNCATE` trigger raises an error for **every** role, instead of a separate app DB role. Only `audit_maintain()` removes data, by dropping whole old partitions.
+
 ## 2. Scope
 
 In scope:
