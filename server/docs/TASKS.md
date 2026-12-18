@@ -22,6 +22,7 @@ Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-
   - validation errors: 400 `VALIDATION_ERROR` with `details: [{ field, message }]`
   - status codes: 201 create, 200 everything else (no 204, so every response has a body), 202 forgot-password, 302 Google redirects (left unwrapped), 400/401/403/404/409/429/500
 - [x] `created_at` + `updated_at` on every table (DB defaults, plus a `touch_updated_at` trigger for raw SQL updates)
+- [x] OpenAPI docs (`@nestjs/swagger`): Swagger UI at `/docs`, document at `/docs/json` and `/docs/yaml`, off in production. Request schemas come from the Zod schemas; every response documented as the envelope, errors as `ApiError` with all `errorCode` values
 - [x] e2e harness on a real Postgres (`TEST_DATABASE_URL`, a **separate** database reset per run; refuses one that names the app database)
 
 ### 1.2 Event log
