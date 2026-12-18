@@ -73,7 +73,9 @@ Spec: [specs/2026-12-18-foundation-design.md](specs/2026-12-18-foundation-design
 - [ ] Customer ↔ products (many-to-many)
 
 ## Phase 5: Email (configurable providers)
-- [ ] Provider config per mailbox: **send** via Gmail API or SMTP (e.g. SMTP.com); **receive** via Gmail API or IMAP. Credentials encrypted with AES-256-GCM
+> **ON HOLD:** the provider setup is undecided. SMTP.com only sends, so receiving needs the Gmail API or IMAP. Decide before writing the Phase 5 spec.
+
+- [ ] Provider config per mailbox: **send** via Gmail API or SMTP (e.g. SMTP.com); **receive** via Gmail API or IMAP. Credentials encrypted with AES-256-GCM. *(on hold)*
 - [ ] Redis + BullMQ worker
 - [ ] Sync: Gmail Pub/Sub, or IMAP polling/IDLE
 - [ ] Inbox, Sent, Drafts, Starred, Trash, folders and labels
