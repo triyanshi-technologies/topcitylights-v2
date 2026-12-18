@@ -319,4 +319,109 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
       ).toBeTruthy();
     });
   });
+
+  describe('devices', () => {
+    let danaId: string;
+    beforeAll(async () => {
+      danaId = await createUser(
+        'dana@topcity.test',
+        roles.Salesperson!.id,
+        'dana-password',
+      );
+    });
+    const signIn = (headers: Record<string, string> = {}) =>
+      login('dana@topcity.test', 'dana-password', headers);
+
+    it('lists devices with the current one first, then signs out another one', async () => {
+      const phone = await signIn({ 'User-Agent': IPHONE, ...PUBLIC_IP });
+      const laptop = await signIn({ 'User-Agent': CHROME_WIN });
+      const list = (await as(laptop).get('/me/sessions').expect(200)).body.data;
+      expect(list[0]).toMatchObject({
+        current: true,
+        browser: 'Chrome 131',
+        os: 'Windows',
+        deviceType: 'desktop',
+      });
+      const other = list.find((s: any) => s.os === 'iOS 17');
+      expect(other).toMatchObject({
+        current: false,
+        ip: '8.8.8.8',
+        deviceType: 'mobile',
+      });
+
+      await as(laptop).delete(`/me/sessions/${other.id}`).expect(200);
+      await as(phone).get('/me').expect(401);
+      expect(
+        errorOf(
+          await as(laptop).delete(`/me/sessions/${other.id}`).expect(404),
+        ),
+      ).toBe('SESSION_NOT_FOUND');
+      expect(
+        await lastAudit({ action: 'session.revoked', entityId: danaId }),
+      ).toMatchObject({ meta: { by: 'self', count: 1 } });
+    });
+
+    it('a device shows its location once the IP was looked up', async () => {
+      const cookie = await signIn(PUBLIC_IP);
+      await waitForLocation(danaId);
+      const mine = (
+        await as(cookie).get('/me/sessions').expect(200)
+      ).body.data.find((s: any) => s.current);
+      expect(mine.location).toEqual({
+        status: 'RESOLVED',
+        countryCode: 'IN',
+        country: 'India',
+        region: 'GJ',
+        city: 'Surat',
+      });
+    });
+
+    it('"sign out all other devices" keeps this one', async () => {
+      const a = await signIn();
+      const b = await signIn();
+      const here = await signIn();
+      const res = await as(here).delete('/me/sessions').expect(200);
+      expect(res.body.data.revoked).toBeGreaterThanOrEqual(2);
+      await as(here).get('/me').expect(200);
+      await as(a).get('/me').expect(401);
+      await as(b).get('/me').expect(401);
+    });
+
+    it('signing out the current device signs this browser out', async () => {
+      const here = await signIn();
+      const current = (
+        await as(here).get('/me/sessions').expect(200)
+      ).body.data.find((s: any) => s.current);
+      await as(here).delete(`/me/sessions/${current.id}`).expect(200);
+      await as(here).get('/me').expect(401);
+    });
+
+    it('admins see and end any user’s sessions; others get 403; unknown user 404', async () => {
+      const s = await signIn();
+      expect(
+        (await as(adminCookie).get(`/users/${danaId}/sessions`).expect(200))
+          .body.data.length,
+      ).toBeGreaterThanOrEqual(1);
+      expect(
+        (
+          await as(adminCookie)
+            .get(`/users/${danaId}/logins?limit=2`)
+            .expect(200)
+        ).body.meta.nextCursor,
+      ).toBeTruthy();
+      await as(salesCookie).get(`/users/${danaId}/sessions`).expect(403);
+      await as(adminCookie).delete(`/users/${danaId}/sessions`).expect(200);
+      await as(s).get('/me').expect(401);
+      expect(
+        await lastAudit({ action: 'session.revoked', entityId: danaId }),
+      ).toMatchObject({ actorId: adminId, meta: { by: 'admin', all: true } });
+      expect(
+        errorOf(
+          await as(adminCookie)
+            .get('/users/00000000-0000-4000-8000-000000000000/sessions')
+            .expect(404),
+        ),
+      ).toBe('USER_NOT_FOUND');
+    });
+  });
 });
