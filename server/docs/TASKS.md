@@ -61,9 +61,14 @@ Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-
 - [x] Rate limits on auth routes, per IP and per email (11th request/min → 429)
 - [x] `GET /me` with role, permissions, data scope and MFA status
 - [x] Optional TOTP 2FA: enroll, confirm + recovery codes (single use), verify at login, disable with a code; confirming rotates the session
-## Phase 2: Settings and dropdown lists
-- [ ] Company settings
-- [ ] Dropdown lists: Type, Source, Grade, Business type, Country
+## Phase 2: Settings, dropdown lists, profile and devices
+Spec: [specs/2026-12-18-phase-2-settings-account-design.md](specs/2026-12-18-phase-2-settings-account-design.md) · Plan: [plans/2026-12-18-phase-2-settings-account.md](plans/2026-12-18-phase-2-settings-account.md)
+
+- [x] Company settings: CRM name, logo, company details, timezone (`/settings`; public `/settings/branding`)
+- [x] Dropdown lists: Type, Source, Grade, Business type, Country (`/lookups/:list`; 249 ISO countries seeded)
+- [x] Profile: view, edit name/phone/avatar, change password (other devices signed out)
+- [x] Login history: every sign-in step with IP, device and location (api.country.is, background, cached), 12 months
+- [x] Devices: list sessions, sign out one / all others; admins for any user
 
 ## Phase 3: Customers
 - [ ] Customer model with auto code (e.g. TY001335), all JoinF fields, star
