@@ -51,7 +51,7 @@ All tables have `created_at` and `updated_at` (Phase 1 rule). Tables marked *aud
 | `sort_order` | int | default 0 |
 
 - **Uniqueness:** `UNIQUE (list, lower(name))`, and `UNIQUE (list, code)` where `code` is not null. Both are raw-SQL indexes in the migration.
-- **Seed:** `npm run seed` (idempotent) inserts missing values and never overwrites an admin's edits. Country codes come from a static ISO alpha-2 list in code, with English names from `Intl.DisplayNames`. Starter values the admin can change:
+- **Seed:** `npm run seed` (idempotent) fills each list only while it is empty, so re-running it never undoes an admin's renames or deletions. Country codes come from a static ISO alpha-2 list in code, with English names from `Intl.DisplayNames`. Starter values the admin can change:
   - TYPE: Customer, Prospect, Supplier
   - SOURCE: Website, Referral, Exhibition, Cold call
   - GRADE: A, B, C

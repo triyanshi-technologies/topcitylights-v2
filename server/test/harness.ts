@@ -82,6 +82,8 @@ export async function startApp() {
       },
     });
   }
+  const { seedLookups } = await import('../src/settings/lookup-lists.js');
+  await seedLookups(prisma.base);
   const admin = await prisma.base.user.create({
     data: {
       email: 'admin@topcity.test',

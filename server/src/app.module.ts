@@ -13,6 +13,7 @@ import { validateEnv, type Env } from './config/env.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
+import { SettingsModule } from './settings/settings.module.js';
 import { UsersModule } from './users/users.module.js';
 
 @Module({
@@ -88,6 +89,7 @@ import { UsersModule } from './users/users.module.js';
     RbacModule,
     DepartmentsModule,
     UsersModule,
+    SettingsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },
