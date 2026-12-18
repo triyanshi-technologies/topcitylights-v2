@@ -165,7 +165,7 @@ A failure to write a login row is logged and never breaks the sign-in.
 `parseUserAgent(ua) → { browser, os, deviceType }` is a pure function of about 30 lines:
 
 - **Browsers:** Edge, Opera, Samsung Internet, Chrome, Firefox, Safari.
-- **OSes:** Windows 10/11, macOS, iOS, iPadOS, Android, Linux, ChromeOS.
+- **OSes:** Windows, macOS, iOS, iPadOS, Android, Linux, ChromeOS. Windows and macOS have no version: browsers freeze it in the user-agent.
 - **Device type:** mobile, tablet or desktop, plus bots by keyword.
 
 Anything it doesn't recognise becomes `unknown`; the raw user-agent is kept.
@@ -201,7 +201,7 @@ Added to Phase 1's 03:00 audit job:
 
 **Unit tests:**
 
-- `parseUserAgent`: a table of real user-agent strings for Chrome on Windows 11, Safari on iPhone, Samsung on Android, Edge, Firefox on Linux, Googlebot and an empty string.
+- `parseUserAgent`: a table of real user-agent strings for Chrome on Windows, Safari on iPhone, Samsung on Android, Edge, Firefox on Linux, Googlebot and an empty string.
 - `GeoIpService` with `fetch` mocked:
   - private IP: no fetch
   - fresh cache hit: no fetch
