@@ -38,6 +38,12 @@ export const ErrorCode = {
   DEPARTMENT_NOT_FOUND: 'DEPARTMENT_NOT_FOUND',
   INVALID_PARENT: 'INVALID_PARENT',
   DEPARTMENT_IN_USE: 'DEPARTMENT_IN_USE',
+  // profile & devices
+  INVALID_CURRENT_PASSWORD: 'INVALID_CURRENT_PASSWORD',
+  PASSWORD_NOT_SET: 'PASSWORD_NOT_SET',
+  SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
+  // settings
+  LOOKUP_NOT_FOUND: 'LOOKUP_NOT_FOUND',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 

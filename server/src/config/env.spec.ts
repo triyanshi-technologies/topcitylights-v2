@@ -33,4 +33,9 @@ describe('validateEnv', () => {
   it('requires the Google secret when the Google client id is set', () => {
     expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE_CLIENT_SECRET/);
   });
+
+  it('GEOIP_ENABLED defaults to true and parses "false"', () => {
+    expect(validateEnv(base).GEOIP_ENABLED).toBe(true);
+    expect(validateEnv({ ...base, GEOIP_ENABLED: 'false' }).GEOIP_ENABLED).toBe(false);
+  });
 });

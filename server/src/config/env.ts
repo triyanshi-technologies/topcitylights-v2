@@ -20,6 +20,8 @@ const envSchema = z
     RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with re_').optional(),
     /** Must be on a domain verified in Resend. */
     MAIL_FROM: z.string().default('TopCity CRM <no-reply@topcity.com>'),
+    /** IP → country lookups (api.country.is) for login history. "false" turns them off. */
+    GEOIP_ENABLED: z.stringbool().default(true),
   })
   .refine((e) => !e.GOOGLE_CLIENT_ID || e.GOOGLE_CLIENT_SECRET, {
     path: ['GOOGLE_CLIENT_SECRET'],

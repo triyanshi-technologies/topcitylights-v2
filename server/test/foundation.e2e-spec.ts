@@ -6,28 +6,24 @@
  * TEST_DATABASE_URL must point at a database used ONLY for tests: it is reset
  * (every table dropped) at the start of the run. Skipped when it is not set.
  */
-import 'dotenv/config';
-import { execSync } from 'node:child_process';
 import type { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
-import { PasswordHasher } from '@nestjs/authentication';
 import { authenticationStoreContract } from '@nestjs/authentication/testing';
-import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import type { InMemoryMailTransport } from '@nestjs/mail';
 import request from 'supertest';
 import { createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaAuthStore } from '../src/auth/auth-store.js';
-
-const TEST_DB = process.env.TEST_DATABASE_URL;
-/** host + database name: pooled (6543) and direct (5432) URLs of one database must match. */
-const dbIdentity = (url?: string) => {
-  if (!url) return undefined;
-  const u = new URL(url);
-  return `${u.hostname}${u.pathname}`;
-};
-const WEB = 'http://localhost:5173';
-const hasher = new PasswordHasher({ logN: 10 });
+import {
+  anon,
+  as,
+  cookieOf,
+  errorOf,
+  lastAudit,
+  login,
+  startApp,
+  TEST_DB,
+  WEB,
+} from './harness.js';
 
 /** RFC 6238 TOTP (SHA-1, 6 digits, 30 s steps): what an authenticator app shows for `step`. */
 function totp(uri: string, step: number) {
@@ -67,124 +63,8 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
   let adminCookie: string;
   let adminId: string;
 
-  /** Signs in by password and returns the session cookie. */
-  async function login(email: string, password: string) {
-    const res = await request(app.getHttpServer())
-      .post('/auth/login')
-      .set('Origin', WEB)
-      .send({ email, password })
-      .expect(200);
-    return cookieOf(res);
-  }
-  const cookieOf = (res: request.Response) =>
-    ([res.headers['set-cookie']].flat()[0] as string).split(';')[0];
-  const as = (cookie: string) => ({
-    get: (url: string) =>
-      request(app.getHttpServer()).get(url).set('Cookie', cookie),
-    post: (url: string, body?: object) =>
-      request(app.getHttpServer())
-        .post(url)
-        .set('Cookie', cookie)
-        .set('Origin', WEB)
-        .send(body),
-    patch: (url: string, body?: object) =>
-      request(app.getHttpServer())
-        .patch(url)
-        .set('Cookie', cookie)
-        .set('Origin', WEB)
-        .send(body),
-    delete: (url: string, body?: object) =>
-      request(app.getHttpServer())
-        .delete(url)
-        .set('Cookie', cookie)
-        .set('Origin', WEB)
-        .send(body),
-  });
-  const anon = () => ({
-    post: (url: string, body?: object) =>
-      request(app.getHttpServer()).post(url).set('Origin', WEB).send(body),
-  });
-  /** Asserts the error envelope and returns its errorCode. */
-  const errorOf = (res: request.Response) => {
-    expect(res.body).toMatchObject({ success: false, statusCode: res.status });
-    return res.body.errorCode as string;
-  };
-  const lastAudit = (where: object) =>
-    prisma.base.auditLog.findFirst({
-      where,
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-
   beforeAll(async () => {
-    const real = [process.env.DATABASE_URL, process.env.DIRECT_URL].map(
-      dbIdentity,
-    );
-    if (real.includes(dbIdentity(TEST_DB)))
-      throw new Error(
-        'TEST_DATABASE_URL names the same database as DATABASE_URL/DIRECT_URL. The test database is reset: use a separate one.',
-      );
-    Object.assign(process.env, {
-      DATABASE_URL: TEST_DB,
-      DIRECT_URL: TEST_DB,
-      APP_URL: 'http://localhost:3000',
-      WEB_ORIGIN: WEB,
-      ENCRYPTION_KEY: 'test-encryption-key-0123456789abcdef',
-      NODE_ENV: 'test',
-    });
-    delete process.env.GOOGLE_CLIENT_ID;
-    delete process.env.RESEND_API_KEY;
-    execSync('npx prisma migrate reset --force', {
-      stdio: 'inherit',
-      env: process.env,
-    });
-
-    const { AppModule } = await import('../src/app.module.js');
-    const { PrismaService } = await import('../src/prisma/prisma.service.js');
-    const { requestContextMiddleware } =
-      await import('../src/common/request-context.js');
-    const { createValidationPipe } =
-      await import('../src/common/api-response.js');
-    const { BUILT_IN_ROLES } = await import('../src/rbac/permissions.js');
-
-    mail = new InMemoryMailTransport();
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
-      .overrideProvider(PasswordHasher)
-      .useValue(hasher)
-      .overrideProvider(MailTransport)
-      .useValue(mail)
-      .overrideGuard(ThrottlerGuard)
-      .useValue({ canActivate: () => true })
-      .compile();
-    app = moduleRef.createNestApplication();
-    app.use(requestContextMiddleware);
-    app.useGlobalPipes(createValidationPipe());
-    (app as any).enableCsrfProtection?.({ trustedOrigins: [WEB] });
-    await app.init();
-    prisma = app.get(PrismaService);
-
-    roles = {};
-    for (const r of BUILT_IN_ROLES) {
-      roles[r.name] = await prisma.base.role.create({
-        data: {
-          name: r.name,
-          description: r.description,
-          dataScope: r.dataScope,
-          permissions: [...r.permissions],
-          isSystem: true,
-        },
-      });
-    }
-    const admin = await prisma.base.user.create({
-      data: {
-        email: 'admin@topcity.test',
-        name: 'Admin',
-        roleId: roles.Admin.id,
-        status: 'ACTIVE',
-        passwordHash: await hasher.hash('admin-password'),
-      },
-    });
-    adminId = admin.id;
-    adminCookie = await login('admin@topcity.test', 'admin-password');
+    ({ app, prisma, mail, roles, adminId, adminCookie } = await startApp());
   }, 120_000);
 
   afterAll(async () => {
