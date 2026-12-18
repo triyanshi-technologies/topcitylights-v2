@@ -6,6 +6,7 @@
  * TEST_DATABASE_URL must point at a database used ONLY for tests: it is reset
  * (every table dropped) at the start of the run. Skipped when it is not set.
  */
+import 'dotenv/config';
 import { execSync } from 'node:child_process';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -14,12 +15,49 @@ import { authenticationStoreContract } from '@nestjs/authentication/testing';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { PrismaAuthStore } from '../src/auth/auth-store.js';
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
+/** host + database name: pooled (6543) and direct (5432) URLs of one database must match. */
+const dbIdentity = (url?: string) => {
+  if (!url) return undefined;
+  const u = new URL(url);
+  return `${u.hostname}${u.pathname}`;
+};
 const WEB = 'http://localhost:5173';
 const hasher = new PasswordHasher({ logN: 10 });
+
+/** RFC 6238 TOTP (SHA-1, 6 digits, 30 s steps): what an authenticator app shows for `step`. */
+function totp(uri: string, step: number) {
+  const params = new URL(uri).searchParams;
+  expect(params.get('algorithm') ?? 'SHA1').toBe('SHA1');
+  expect(params.get('digits') ?? '6').toBe('6');
+  expect(params.get('period') ?? '30').toBe('30');
+  const bits = params
+    .get('secret')!
+    .replace(/=+$/, '')
+    .toUpperCase()
+    .split('') // base32 is ASCII
+    .map((c) =>
+      'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'
+        .indexOf(c)
+        .toString(2)
+        .padStart(5, '0'),
+    )
+    .join('');
+  const key = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const h = createHmac('sha1', key).update(counter).digest();
+  const offset = h[h.length - 1]! & 0xf;
+  return String((h.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(
+    6,
+    '0',
+  );
+}
+const currentStep = () => Math.floor(Date.now() / 30_000);
 
 describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
   let app: INestApplication;
@@ -55,6 +93,16 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
         .set('Cookie', cookie)
         .set('Origin', WEB)
         .send(body),
+    delete: (url: string, body?: object) =>
+      request(app.getHttpServer())
+        .delete(url)
+        .set('Cookie', cookie)
+        .set('Origin', WEB)
+        .send(body),
+  });
+  const anon = () => ({
+    post: (url: string, body?: object) =>
+      request(app.getHttpServer()).post(url).set('Origin', WEB).send(body),
   });
   /** Asserts the error envelope and returns its errorCode. */
   const errorOf = (res: request.Response) => {
@@ -68,9 +116,12 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
     });
 
   beforeAll(async () => {
-    if (TEST_DB === process.env.DATABASE_URL)
+    const real = [process.env.DATABASE_URL, process.env.DIRECT_URL].map(
+      dbIdentity,
+    );
+    if (real.includes(dbIdentity(TEST_DB)))
       throw new Error(
-        'TEST_DATABASE_URL must not be DATABASE_URL: the test database is reset.',
+        'TEST_DATABASE_URL names the same database as DATABASE_URL/DIRECT_URL. The test database is reset: use a separate one.',
       );
     Object.assign(process.env, {
       DATABASE_URL: TEST_DB,
@@ -402,6 +453,123 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
       expect(next.body.data[0].id).not.toBe(page.body.data[0].id);
       const sam = await login('sam@topcity.test', 'sam-password');
       await as(sam).get('/audit-logs').expect(403);
+    });
+  });
+
+  // After the tests above: these change sam's password and 2FA.
+  describe('account security', () => {
+    const email = 'sam@topcity.test';
+    let samId: string;
+    beforeAll(async () => {
+      samId = (await prisma.base.user.findUnique({ where: { email } })).id;
+    });
+
+    it('TOTP 2FA: enroll -> confirm -> code needed at login -> recovery code works once -> disable', async () => {
+      let sam = await login(email, 'sam-password');
+      const { uri } = (await as(sam).post('/me/mfa/enroll').expect(201)).body
+        .data;
+      expect(uri).toMatch(/^otpauth:\/\/totp\//);
+
+      const step = currentStep();
+      const wrong = await as(sam)
+        .post('/me/mfa/confirm', { code: totp(uri, step + 5) })
+        .expect(400);
+      expect(errorOf(wrong)).toBe('INVALID_MFA_CODE');
+      const confirmed = await as(sam)
+        .post('/me/mfa/confirm', { code: totp(uri, step) })
+        .expect(200);
+      const [recoveryCode] = confirmed.body.data.recoveryCodes as string[];
+      expect(recoveryCode).toBeTruthy();
+      expect(
+        await lastAudit({ action: 'auth.mfa.enabled', actorId: samId }),
+      ).toBeTruthy();
+      // Confirming rotates the session to `mfa: verified` under a new id: the old cookie is dead.
+      expect(confirmed.headers['set-cookie']).toBeDefined();
+      await as(sam).get('/me').expect(401);
+      sam = cookieOf(confirmed);
+      // Once confirmed, a new enrollment is refused (before that, enroll just issues a fresh secret).
+      expect(errorOf(await as(sam).post('/me/mfa/enroll').expect(409))).toBe(
+        'MFA_ALREADY_ENABLED',
+      );
+      await as(sam).post('/auth/logout').expect(200);
+
+      // The password alone now gives only a pending session.
+      const pending = await anon()
+        .post('/auth/login', { email, password: 'sam-password' })
+        .expect(200);
+      expect(pending.body.data).toEqual({ mfaRequired: true });
+      const pendingCookie = cookieOf(pending);
+      await as(pendingCookie).get('/me').expect(401);
+      const verified = await as(pendingCookie)
+        .post('/auth/mfa/verify', { recoveryCode })
+        .expect(200);
+      sam = verified.headers['set-cookie'] ? cookieOf(verified) : pendingCookie;
+      expect((await as(sam).get('/me').expect(200)).body.data.mfaEnabled).toBe(
+        true,
+      );
+
+      // A recovery code works once.
+      const again = cookieOf(
+        await anon()
+          .post('/auth/login', { email, password: 'sam-password' })
+          .expect(200),
+      );
+      expect(
+        errorOf(
+          await as(again)
+            .post('/auth/mfa/verify', { recoveryCode })
+            .expect(401),
+        ),
+      ).toBe('INVALID_MFA_CODE');
+
+      // Turning it off needs a fresh code (the confirm step is spent; +1 is inside the ±1 window).
+      await as(sam)
+        .delete('/me/mfa', { code: totp(uri, step + 1) })
+        .expect(200);
+      expect((await as(sam).get('/me').expect(200)).body.data.mfaEnabled).toBe(
+        false,
+      );
+      expect(
+        await lastAudit({ action: 'auth.mfa.disabled', actorId: samId }),
+      ).toBeTruthy();
+    });
+
+    it('forgot -> reset password: one-time link, ends every session, old password stops working', async () => {
+      const sam = await login(email, 'sam-password');
+      mail.clear();
+      await anon().post('/auth/password/forgot', { email }).expect(202);
+      // The reset mail goes out after the 202 (the answer must not reveal whether the account exists).
+      const sent = await vi.waitFor(
+        () => mail.assertSent({ to: email, subject: /Reset/ }),
+        { timeout: 30_000, interval: 250 },
+      );
+      const token = /token=([\w-]+)/.exec(sent.text ?? '')![1]!;
+
+      await anon()
+        .post('/auth/password/reset', { token, password: 'sam-new-password' })
+        .expect(200);
+      await as(sam).get('/me').expect(401); // every session ended
+      expect(
+        errorOf(
+          await anon()
+            .post('/auth/login', { email, password: 'sam-password' })
+            .expect(401),
+        ),
+      ).toBe('INVALID_CREDENTIALS');
+      await login(email, 'sam-new-password');
+      const reused = await anon()
+        .post('/auth/password/reset', { token, password: 'other-password' })
+        .expect(400);
+      expect(errorOf(reused)).toBe('INVALID_TOKEN');
+      expect(await lastAudit({ action: 'auth.password_reset' })).toBeTruthy();
+
+      // Unknown email: the same 202, and no mail.
+      mail.clear();
+      await anon()
+        .post('/auth/password/forgot', { email: 'ghost@topcity.test' })
+        .expect(202);
+      await new Promise((r) => setTimeout(r, 3_000));
+      mail.assertNotSent({ to: 'ghost@topcity.test' });
     });
   });
 

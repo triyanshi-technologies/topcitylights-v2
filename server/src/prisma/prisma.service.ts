@@ -35,7 +35,10 @@ function extend(base: PrismaClient, actor: () => string | undefined) {
         async $allOperations({ operation, args, query }) {
           if (!WRITES.has(operation)) return query(args);
           // Same transaction as the write, so the audit trigger sees the actor.
-          const [, result] = await base.$transaction([base.$queryRaw(auditSettings(actor())), query(args)]);
+          const [, result] = await base.$transaction([
+            base.$queryRaw(auditSettings(actor())),
+            query(args),
+          ]);
           return result;
         },
       },
@@ -52,8 +55,19 @@ export class PrismaService implements OnModuleDestroy {
   readonly base: PrismaClient;
   readonly db: Db;
 
-  constructor(config: ConfigService<Env, true>, private readonly auth: AuthenticationContext) {
-    this.base = new PrismaClient({ adapter: new PrismaPg({ connectionString: config.get('DATABASE_URL', { infer: true }) }) });
+  constructor(
+    config: ConfigService<Env, true>,
+    private readonly auth: AuthenticationContext,
+  ) {
+    this.base = new PrismaClient({
+      adapter: new PrismaPg({
+        connectionString: config.get('DATABASE_URL', { infer: true }),
+      }),
+      // Prisma's defaults (2s to get a connection, 5s per transaction) are too tight for a remote
+      // database: a cold TLS connection to Supabase measured ~2.0s and each query ~280ms.
+      // Every write is a transaction (see extend()), so a too-short maxWait fails plain writes with P2028.
+      transactionOptions: { maxWait: 10_000, timeout: 15_000 },
+    });
     this.db = extend(this.base, () => this.actorId());
   }
 

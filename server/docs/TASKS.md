@@ -7,37 +7,37 @@ Stack: NestJS 12 (Express), Prisma, PostgreSQL 16, Zod, Vitest. Single company, 
 
 ---
 
-## Phase 1: Foundation: Auth, RBAC, Event Log
+## Phase 1: Foundation: Auth, RBAC, Event Log ✅ (2026-12-18, 40/40 e2e + 69 unit tests)
 Spec: [specs/2026-12-18-foundation-design.md](specs/2026-12-18-foundation-design.md) · Plan: [plans/2026-12-18-phase-1-foundation.md](plans/2026-12-18-phase-1-foundation.md)
 
-Legend: `[x]` verified (unit tests, plus a smoke test of the running API) · `[ ]` **built, awaiting DB verification**: the code is written, but it touches Postgres and is covered by `test/foundation.e2e-spec.ts`, which runs once `TEST_DATABASE_URL` is set.
+Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-spec.ts`) against real Postgres (Supabase, Postgres 17), plus a run of the API against the app database.
 
 ### 1.1 Setup
 - [x] `@nestjs/config` with an env schema validated by Zod
-- [ ] Prisma 7 + Postgres 16, `PrismaService` (one client), init migration *(built; awaiting DB)*
+- [x] Prisma 7 + Postgres 16+, `PrismaService` (one client), init migration (applied to the app DB; tested on Supabase's 6543 transaction pooler)
 - [x] ~~Two DB roles~~: replaced by the append-only trigger on `audit_log` (a simplification noted in the spec; the trigger is tracked under 1.2)
 - [x] One response envelope for every route (`ApiResponseInterceptor` + `HttpErrorFilter`), and a request-ID middleware
   - success: `{ success: true, statusCode, data, meta?, requestId }`; lists put the cursor in `meta.nextCursor`
   - error: `{ success: false, statusCode, errorCode, message, details?, requestId }`; `errorCode` values are listed in `src/common/errors.ts`
   - validation errors: 400 `VALIDATION_ERROR` with `details: [{ field, message }]`
   - status codes: 201 create, 200 everything else (no 204, so every response has a body), 202 forgot-password, 302 Google redirects (left unwrapped), 400/401/403/404/409/429/500
-- [ ] `created_at` + `updated_at` on every table (DB defaults, plus a `touch_updated_at` trigger for raw SQL updates) *(built; awaiting DB)*
-- [ ] e2e harness on a real Postgres (`TEST_DATABASE_URL`, reset per run), 38 tests *(written; awaiting DB)*
+- [x] `created_at` + `updated_at` on every table (DB defaults, plus a `touch_updated_at` trigger for raw SQL updates)
+- [x] e2e harness on a real Postgres (`TEST_DATABASE_URL`, a **separate** database reset per run; refuses one that names the app database)
 
 ### 1.2 Event log
-- [ ] Monthly-partitioned `audit_log` table, plus a DEFAULT partition and indexes *(built; awaiting DB)*
-- [ ] `audit_row()` trigger: secrets redacted, changed-only `before`/`after` on UPDATE *(built; awaiting DB)*
+- [x] Monthly-partitioned `audit_log` table, plus a DEFAULT partition and indexes
+- [x] `audit_row()` trigger: secrets redacted, changed-only `before`/`after` on UPDATE
 - [x] Prisma extension that sets `app.actor_id`, `app.request_id`, `app.ip` and `app.user_agent` in each write transaction
-- [ ] `SYSTEM` actor when none is set (scripts, jobs, raw SQL) *(built; awaiting DB)*
-- [ ] Append-only: UPDATE/DELETE/TRUNCATE refused *(built; awaiting DB)*
+- [x] `SYSTEM` actor when none is set (scripts, jobs, raw SQL)
+- [x] Append-only: UPDATE/DELETE/TRUNCATE refused
 - [x] `AuditService.log()` for app events, plus the auth events (login, logout, reset, MFA) mapped automatically
-- [ ] `audit_maintain()` and a daily job: create future partitions, drop those older than 12 months *(built; awaiting DB)*
+- [x] `audit_maintain()` and a daily job: create future partitions, drop those older than 12 months
 - [x] `GET /audit-logs` with filters and cursor paging (`audit.view`)
 
 ### 1.3 RBAC
 - [x] `PERMISSIONS` constant and `GET /permissions`
 - [x] Role model with `isSystem`, `permissions[]` and `dataScope`
-- [ ] Seed built-in roles (Admin, Manager, Salesperson, Viewer) and the first admin, `npm run seed` *(built; awaiting DB)*
+- [x] Seed built-in roles (Admin, Manager, Salesperson, Viewer) and the first admin, `npm run seed`
 - [x] Roles CRUD: built-in roles locked (403), custom roles editable, a role in use cannot be deleted (409), unknown codes 400
 - [x] `POST /roles/:id/clone`
 - [x] `@RequirePermission(...)` → `PermissionPolicy`, deny by default (startup reports no unchecked routes)
@@ -51,15 +51,15 @@ Legend: `[x]` verified (unit tests, plus a smoke test of the running API) · `[ 
 ### 1.5 Users and authentication
 - [x] Users CRUD (`user.manage`): create = invite, disable revokes sessions, enable, resend-invite
 - [x] System mail via `@nestjs/mail` + Resend (`RESEND_API_KEY`, required in production; written to the log when unset). Idempotency keys stop retries from sending twice
-- [ ] Invite email with a 72h hashed single-use token *(built; awaiting DB)*
-- [ ] Accept invite by setting a password, then signed in *(built; awaiting DB)*
+- [x] Invite email with a 72h hashed single-use token
+- [x] Accept invite by setting a password, then signed in
 - [x] Email/password login (timing-safe, same 401 for every failure, failures logged) and logout
 - [x] Google OIDC sign-in, invited or active emails only (404 when not configured)
-- [ ] Forgot/reset password (1h single-use link, ends every session) *(built; awaiting DB)*
+- [x] Forgot/reset password (1h single-use link, ends every session; unknown emails get the same 202 and no mail)
 - [x] Session cookie (httpOnly, Secure, SameSite=Lax), CSRF (cross-site POST → 403), 30m idle / 7d absolute
 - [x] Rate limits on auth routes, per IP and per email (11th request/min → 429)
-- [ ] `GET /me` with role, permissions, data scope and MFA status *(built; awaiting DB)*
-- [ ] Optional TOTP 2FA: enroll, confirm + recovery codes, verify at login, disable with a code *(built; awaiting DB)*
+- [x] `GET /me` with role, permissions, data scope and MFA status
+- [x] Optional TOTP 2FA: enroll, confirm + recovery codes (single use), verify at login, disable with a code; confirming rotates the session
 ## Phase 2: Settings and dropdown lists
 - [ ] Company settings
 - [ ] Dropdown lists: Type, Source, Grade, Business type, Country

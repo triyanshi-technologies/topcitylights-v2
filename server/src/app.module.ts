@@ -17,7 +17,12 @@ import { UsersModule } from './users/users.module.js';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: validateEnv,
+      // Tests set exactly the env they need; never pick up a developer's real keys from .env.
+      ignoreEnvFile: process.env.NODE_ENV === 'test',
+    }),
     // Authentication before authorization: its guard sets the user that authorization reads.
     AuthenticationModule.forRootAsync({
       inject: [ConfigService],
