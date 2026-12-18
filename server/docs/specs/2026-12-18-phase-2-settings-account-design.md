@@ -33,15 +33,10 @@ All tables have `created_at` and `updated_at` (Phase 1 rule). Tables marked *aud
 |---|---|---|
 | `crm_name` | text | `TopCity Light CRM`; 1 to 100 chars |
 | `logo_url` | text null | `https` URL, ≤ 2048 |
-| `primary_color` / `secondary_color` | text | `#334155` / `#ffffff`; `#rrggbb` |
-| `font_family` | text | `Inter`; one of the 10 fonts the old product offered |
-| `font_size` | text | `16px`; `12px` to `24px` |
 | `legal_name` | text null | ≤ 200 |
 | `address`, `city`, `state`, `postal_code` | text null | ≤ 255 / 100 / 100 / 20 |
 | `country_code` | text null | ISO 3166-1 alpha-2 |
 | `phone`, `email`, `website` | text null | ≤ 30 / email / `http(s)` URL |
-| `tax_id` | text null | ≤ 50 (GST, VAT, ...) |
-| `currency` | text | `INR`; an ISO 4217 code from `Intl.supportedValuesOf('currency')` |
 | `timezone` | text | `Asia/Kolkata`; an IANA zone from `Intl.supportedValuesOf('timeZone')` |
 
 ### 2.2 `lookup_values` (audited)
