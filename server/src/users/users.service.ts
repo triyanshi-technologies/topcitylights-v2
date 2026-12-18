@@ -1,9 +1,10 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { SessionService } from '@nestjs/authentication';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
 import { InvitesService } from '../auth/invites.service.js';
 import { email } from '../auth/schemas.js';
+import { AppError, ErrorCode } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertAdminRemains, lockAdminChanges } from '../rbac/admin-guard.js';
 
@@ -73,7 +74,7 @@ export class UsersService {
 
   /** Disables the account and ends every session it has. */
   async disable(id: string, by: AuthUser) {
-    if (id === by.id) throw new BadRequestException('You cannot disable your own account');
+    if (id === by.id) throw new AppError(400, ErrorCode.CANNOT_DISABLE_SELF, 'You cannot disable your own account');
     await this.find(id);
     await this.prisma.tx(async (tx) => {
       await lockAdminChanges(tx);
@@ -93,7 +94,7 @@ export class UsersService {
 
   async resendInvite(id: string, by: AuthUser) {
     const user = await this.find(id);
-    if (user.status !== 'INVITED') throw new ConflictException('This user has already accepted the invite');
+    if (user.status !== 'INVITED') throw new AppError(409, ErrorCode.INVITE_ALREADY_ACCEPTED, 'This user has already accepted the invite');
     return { inviteSent: await this.invites.send(user, by.name) };
   }
 
@@ -102,7 +103,7 @@ export class UsersService {
       where: { id },
       select: { id: true, email: true, name: true, status: true, passwordHash: true, googleSub: true },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new AppError(404, ErrorCode.USER_NOT_FOUND, 'User not found');
     return user;
   }
 
@@ -112,7 +113,7 @@ export class UsersService {
       roleId ? this.prisma.base.role.findUnique({ where: { id: roleId }, select: { id: true } }) : true,
       departmentId ? this.prisma.base.department.findUnique({ where: { id: departmentId }, select: { id: true } }) : true,
     ]);
-    if (!role) throw new BadRequestException('Role not found');
-    if (!dept) throw new BadRequestException('Department not found');
+    if (!role) throw new AppError(400, ErrorCode.INVALID_REFERENCE, 'Role not found', [{ field: 'roleId', message: 'Role not found' }]);
+    if (!dept) throw new AppError(400, ErrorCode.INVALID_REFERENCE, 'Department not found', [{ field: 'departmentId', message: 'Department not found' }]);
   }
 }

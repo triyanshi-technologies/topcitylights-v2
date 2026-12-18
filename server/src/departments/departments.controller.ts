@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { z } from 'zod';
 import { RequirePermission } from '../rbac/permission.policy.js';
@@ -29,7 +29,6 @@ export class DepartmentsController {
   }
 
   @Delete(':id')
-  @HttpCode(204)
   @RequirePermission('department.manage')
   remove(@Param('id', { schema: id }) deptId: string) {
     return this.departments.remove(deptId);

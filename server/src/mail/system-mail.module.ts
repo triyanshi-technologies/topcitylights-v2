@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { LogMailTransport, MailModule, SmtpTransport } from '@nestjs/mail';
+import { LogMailTransport, MailModule, ResendTransport } from '@nestjs/mail';
 import type { Env } from '../config/env.js';
 import { SystemMail } from './system-mail.service.js';
 
@@ -9,17 +9,15 @@ import { SystemMail } from './system-mail.service.js';
     MailModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => {
-        const host = config.get('SMTP_HOST', { infer: true });
-        const user = config.get('SMTP_USER', { infer: true });
+        const apiKey = config.get('RESEND_API_KEY', { infer: true });
         return {
+          // Must be on a domain verified in Resend, or Resend answers 403.
           from: config.get('MAIL_FROM', { infer: true }),
-          // No SMTP configured (dev): mails are written to the log instead.
-          transport: host
-            ? new SmtpTransport({
-                host,
-                port: config.get('SMTP_PORT', { infer: true }),
-                auth: user ? { user, pass: config.get('SMTP_PASS', { infer: true }) ?? '' } : undefined,
-              })
+          // Retries 429/5xx with backoff; idempotency keys (SystemMail) stop a retry from sending twice.
+          retry: 3,
+          // No key (dev, tests): mails are written to the log, links included.
+          transport: apiKey
+            ? new ResendTransport({ apiKey })
             : new LogMailTransport(),
         };
       },

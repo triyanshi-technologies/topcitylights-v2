@@ -18,7 +18,7 @@ Changes from the 18 Dec 2026 tech stack report:
 | Multi-tenant: `tenant_id`, tenant RLS, organization plugin, CASA | **Dropped.** One company, one database |
 | Google sign-in only | **Google sign-in + email/password** |
 | Gmail for reading, SMTP.com for sending | **Configurable providers for both sending and reading** (Email sub-project) |
-| No system mail | **System mail via `@nestjs/mail` over SMTP** (invites, password reset) |
+| No system mail | **System mail via `@nestjs/mail` + Resend** (invites, password reset) |
 
 Unchanged: Prisma + PostgreSQL 16, Redis + BullMQ (added when the Email sub-project needs it), Zod validation, Vitest + Supertest + Testcontainers.
 
@@ -128,7 +128,7 @@ AuditLog       -- see §6
 - **Rate limits:** `@nestjs/throttler` on login, forgot-password and invite-accept, per IP and per email.
 - **2FA (TOTP)** is optional per user. An admin can see who has it turned on.
 - **Disabling a user** revokes all of their sessions.
-- **System mail:** `@nestjs/mail` with SMTP settings from env (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`). The Email sub-project may later move these settings into the database.
+- **System mail:** `@nestjs/mail` with its `ResendTransport` (`RESEND_API_KEY`, `MAIL_FROM`). `MAIL_FROM` must be on a domain verified in Resend. Each send has an idempotency key (`user-invite/<invite id>`, `password-reset/<sha256 of the link>`), so the mailer's retries never deliver a link twice. Without a key (dev, tests) mail is written to the log. This is only for system mail; the Email sub-project (Phase 5) handles user mailboxes.
 
 ## 6. Event log
 
@@ -180,9 +180,15 @@ audit_log  (PARTITION BY RANGE (created_at), one partition per month)
 ## 7. Errors and validation
 
 - Every input is validated with Zod through `StandardSchemaValidationPipe`.
-- Errors have one shape: `{ statusCode, message, errorCode, requestId }`.
+- Every response has one envelope, so the client always checks `success` first:
+  - success: `{ success: true, statusCode, data, meta?, requestId }`. A list returns `Page`, which becomes `data: items, meta: { nextCursor }`.
+  - error: `{ success: false, statusCode, errorCode, message, details?, requestId }`. `errorCode` is a stable UPPER_SNAKE code from `src/common/errors.ts`; services throw `AppError(status, code, message, details?)`.
+  - Validation: 400 `VALIDATION_ERROR`, `details: [{ field, message }]` (at most 20).
+  - Status codes: 201 for creates, 200 for other successes (no 204, so the envelope is always there), 202 for forgot-password. The Google redirects (302) are marked `@RawResponse()` and not wrapped.
+  - Unknown errors: 500 `INTERNAL_ERROR` with a generic message; the details go to the log only.
+- Every table has `created_at` and `updated_at` (`timestamptz`, default `now()`). A `touch_updated_at` trigger keeps `updated_at` right for raw SQL updates too. `audit_log` rows never change, so its `updated_at` always equals `created_at`.
 - Every request gets a request ID, which is also written to `audit_log.request_id`.
-- A Postgres unique violation (23505) returns 409. Nothing is pre-checked.
+- A Postgres unique violation (23505) returns 409 `ALREADY_EXISTS`, and a foreign-key violation (23503) returns 409 `IN_USE`. Nothing is pre-checked.
 
 ## 8. Testing
 
@@ -195,9 +201,9 @@ audit_log  (PARTITION BY RANGE (created_at), one partition per month)
   - a raw SQL write with no actor is logged as `SYSTEM`
   - the app DB role cannot UPDATE or DELETE `audit_log`
   - `audit_maintain()` drops a partition 13 months old and keeps the one 11 months old
-- In tests, SMTP is replaced with a mock transport.
+- In tests, mail goes to `InMemoryMailTransport`.
 
 ## 9. Configuration (env)
 
-`DATABASE_URL` (app role), `DATABASE_OWNER_URL` (migrations), `SESSION_SECRET`, `ENCRYPTION_KEY` (32 bytes, base64), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL`, `SMTP_*`, `MAIL_FROM`, `PORT`.
+`DATABASE_URL` (app role), `DATABASE_OWNER_URL` (migrations), `SESSION_SECRET`, `ENCRYPTION_KEY` (32 bytes, base64), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `APP_URL`, `WEB_ORIGIN`, `RESEND_API_KEY`, `MAIL_FROM`, `PORT`.
 All values are validated at startup with `@nestjs/config` and a Zod schema.

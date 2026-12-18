@@ -12,7 +12,6 @@ describe('validateEnv', () => {
   it('parses a valid env and applies defaults', () => {
     const env = validateEnv(base);
     expect(env.PORT).toBe(3000);
-    expect(env.SMTP_PORT).toBe(587);
     expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
   });
 
@@ -23,6 +22,12 @@ describe('validateEnv', () => {
 
   it('rejects an ENCRYPTION_KEY shorter than 32 chars', () => {
     expect(() => validateEnv({ ...base, ENCRYPTION_KEY: 'short' })).toThrow(/ENCRYPTION_KEY/);
+  });
+
+  it('requires a Resend key in production, and checks its format', () => {
+    expect(() => validateEnv({ ...base, NODE_ENV: 'production' })).toThrow(/RESEND_API_KEY/);
+    expect(() => validateEnv({ ...base, RESEND_API_KEY: 'sk_x' })).toThrow(/re_/);
+    expect(validateEnv({ ...base, NODE_ENV: 'production', RESEND_API_KEY: 're_123' }).RESEND_API_KEY).toBe('re_123');
   });
 
   it('requires the Google secret when the Google client id is set', () => {

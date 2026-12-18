@@ -42,7 +42,7 @@ model User {
   status       UserStatus  @default(INVITED)
   lastLoginAt  DateTime?   @map("last_login_at") @db.Timestamptz
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   invites Invite[]
 
@@ -61,7 +61,7 @@ model Role {
   permissions String[]  @default([])
   dataScope   DataScope @default(OWN) @map("data_scope")
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   users       User[]
 
   @@map("roles")
@@ -75,7 +75,7 @@ model Department {
   children  Department[] @relation("DepartmentTree")
   users     User[]
   createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@index([parentId])
   @@map("departments")
@@ -87,7 +87,8 @@ model Department {
 model Session {
   id           String   @id
   userId       String   @map("user_id")
-  createdAt    DateTime @map("created_at") @db.Timestamptz
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   expiresAt    DateTime @map("expires_at") @db.Timestamptz
   lastActiveAt DateTime @map("last_active_at") @db.Timestamptz
   mfa          String?
@@ -105,7 +106,8 @@ model EmailToken {
   userId      String   @map("user_id")
   email       String
   fingerprint String?
-  createdAt   DateTime @map("created_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   expiresAt   DateTime @map("expires_at") @db.Timestamptz
 
   @@index([userId, purpose])
@@ -117,7 +119,8 @@ model EmailToken {
 model OidcState {
   state     String   @id
   data      Json
-  createdAt DateTime @map("created_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   expiresAt DateTime @map("expires_at") @db.Timestamptz
 
   @@index([expiresAt])
@@ -130,6 +133,7 @@ model Invite {
   userId    String   @map("user_id") @db.Uuid
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
   expiresAt DateTime @map("expires_at") @db.Timestamptz
 
   @@index([userId])
@@ -138,28 +142,34 @@ model Invite {
 
 /// @nestjs/authentication MfaStore.
 model MfaTotp {
-  userId        String  @id @map("user_id")
+  userId        String   @id @map("user_id")
   secret        String
-  confirmed     Boolean @default(false)
-  pendingSecret String? @map("pending_secret")
-  lastUsedStep  Int?    @map("last_used_step")
+  confirmed     Boolean  @default(false)
+  pendingSecret String?  @map("pending_secret")
+  lastUsedStep  Int?     @map("last_used_step")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("mfa_totp")
 }
 
 model MfaRecoveryCode {
-  userId String @map("user_id")
-  hash   String
+  userId    String   @map("user_id")
+  hash      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([userId, hash])
   @@map("mfa_recovery_codes")
 }
 
 model MfaFailure {
-  id     BigInt @id @default(autoincrement())
-  userId String @map("user_id")
+  id        BigInt   @id @default(autoincrement())
+  userId    String   @map("user_id")
   /// Epoch ms, from MfaService's clock.
-  at     BigInt
+  at        BigInt
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@index([userId, at])
   @@map("mfa_failures")
@@ -180,6 +190,8 @@ model AuditLog {
   userAgent String?   @map("user_agent")
   requestId String?   @map("request_id")
   meta      Json?
+  /// Rows never change (append-only trigger), so this always equals createdAt.
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([id, createdAt])
   @@index([entity, entityId, createdAt])

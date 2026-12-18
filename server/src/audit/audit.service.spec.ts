@@ -40,7 +40,7 @@ describe('AuditService.list', () => {
       { id: 1n, createdAt: at },
     ]);
     const page = await svc.list({ limit: 2 });
-    expect(page.items.map((i) => i.id)).toEqual(['3', '2']);
+    expect(page.items.map((i: { id: string }) => i.id)).toEqual(['3', '2']);
     expect(decodeCursor(page.nextCursor!)).toEqual({ createdAt: at, id: 2n });
   });
 });

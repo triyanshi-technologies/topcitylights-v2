@@ -1,5 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import { AppError, ErrorCode } from '../common/errors.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { assertAdminRemains, lockAdminChanges } from './admin-guard.js';
 import { isPermission } from './permissions.js';
@@ -19,7 +20,7 @@ export type RoleUpdate = z.infer<typeof roleUpdateSchema>;
 /** Unique, known permission codes; 400 naming any unknown ones. */
 export function checkPermissions(codes: string[]): string[] {
   const unknown = codes.filter((c) => !isPermission(c));
-  if (unknown.length) throw new BadRequestException(`Unknown permissions: ${unknown.join(', ')}`);
+  if (unknown.length) throw new AppError(400, ErrorCode.UNKNOWN_PERMISSION, `Unknown permissions: ${unknown.join(', ')}`, unknown.map((code) => ({ field: 'permissions', message: `Unknown permission: ${code}` })));
   return [...new Set(codes)];
 }
 
@@ -43,7 +44,7 @@ export class RolesService {
 
   async update(id: string, input: RoleUpdate) {
     const role = await this.find(id);
-    if (role.isSystem) throw new ForbiddenException(LOCKED);
+    if (role.isSystem) throw new AppError(403, ErrorCode.ROLE_LOCKED, LOCKED);
     const data = { ...input, ...(input.permissions && { permissions: checkPermissions(input.permissions) }) };
     return this.prisma.tx(async (tx) => {
       await lockAdminChanges(tx);
@@ -55,9 +56,9 @@ export class RolesService {
 
   async remove(id: string) {
     const role = await this.find(id);
-    if (role.isSystem) throw new ForbiddenException(LOCKED);
+    if (role.isSystem) throw new AppError(403, ErrorCode.ROLE_LOCKED, LOCKED);
     const users = await this.prisma.base.user.count({ where: { roleId: id } });
-    if (users > 0) throw new ConflictException(`Role is assigned to ${users} user(s). Move them to another role first.`);
+    if (users > 0) throw new AppError(409, ErrorCode.ROLE_IN_USE, `Role is assigned to ${users} user(s). Move them to another role first.`);
     await this.prisma.db.role.delete({ where: { id } });
   }
 
@@ -76,7 +77,7 @@ export class RolesService {
 
   private async find(id: string) {
     const role = await this.prisma.base.role.findUnique({ where: { id } });
-    if (!role) throw new NotFoundException('Role not found');
+    if (!role) throw new AppError(404, ErrorCode.ROLE_NOT_FOUND, 'Role not found');
     return role;
   }
 }

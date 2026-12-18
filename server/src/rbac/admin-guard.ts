@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { AppError, ErrorCode } from '../common/errors.js';
 import type { Tx } from '../prisma/prisma.service.js';
 
 /** Abilities that make someone an administrator: losing the last one locks everyone out. */
@@ -15,5 +15,5 @@ export async function assertAdminRemains(tx: Tx) {
   const admins = await tx.user.count({
     where: { status: 'ACTIVE', role: { permissions: { hasEvery: ADMIN_PERMISSIONS } } },
   });
-  if (admins === 0) throw new ConflictException('At least one active user must keep user and role management');
+  if (admins === 0) throw new AppError(409, ErrorCode.LAST_ADMIN, 'At least one active user must keep user and role management');
 }

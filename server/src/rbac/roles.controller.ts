@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { Can } from '@nestjs/authorization';
 import { z } from 'zod';
 import { RequirePermission } from './permission.policy.js';
@@ -37,7 +37,6 @@ export class RolesController {
   }
 
   @Delete('roles/:id')
-  @HttpCode(204)
   @RequirePermission('role.manage')
   remove(@Param('id', { schema: id }) roleId: string) {
     return this.roles.remove(roleId);

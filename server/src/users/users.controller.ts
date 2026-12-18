@@ -28,13 +28,13 @@ export class UsersController {
   }
 
   @Post(':id/disable')
-  @HttpCode(204)
+  @HttpCode(200)
   disable(@Param('id', { schema: id }) userId: string, @CurrentUser() by: AuthUser) {
     return this.users.disable(userId, by);
   }
 
   @Post(':id/enable')
-  @HttpCode(204)
+  @HttpCode(200)
   enable(@Param('id', { schema: id }) userId: string) {
     return this.users.enable(userId);
   }

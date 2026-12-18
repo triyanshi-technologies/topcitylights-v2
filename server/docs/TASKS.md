@@ -16,8 +16,13 @@ Legend: `[x]` verified (unit tests, plus a smoke test of the running API) · `[ 
 - [x] `@nestjs/config` with an env schema validated by Zod
 - [ ] Prisma 7 + Postgres 16, `PrismaService` (one client), init migration *(built; awaiting DB)*
 - [x] ~~Two DB roles~~: replaced by the append-only trigger on `audit_log` (a simplification noted in the spec; the trigger is tracked under 1.2)
-- [x] Global error shape `{ statusCode, message, errorCode, requestId }` and a request-ID middleware
-- [ ] e2e harness on a real Postgres (`TEST_DATABASE_URL`, reset per run), 36 tests *(written; awaiting DB)*
+- [x] One response envelope for every route (`ApiResponseInterceptor` + `HttpErrorFilter`), and a request-ID middleware
+  - success: `{ success: true, statusCode, data, meta?, requestId }`; lists put the cursor in `meta.nextCursor`
+  - error: `{ success: false, statusCode, errorCode, message, details?, requestId }`; `errorCode` values are listed in `src/common/errors.ts`
+  - validation errors: 400 `VALIDATION_ERROR` with `details: [{ field, message }]`
+  - status codes: 201 create, 200 everything else (no 204, so every response has a body), 202 forgot-password, 302 Google redirects (left unwrapped), 400/401/403/404/409/429/500
+- [ ] `created_at` + `updated_at` on every table (DB defaults, plus a `touch_updated_at` trigger for raw SQL updates) *(built; awaiting DB)*
+- [ ] e2e harness on a real Postgres (`TEST_DATABASE_URL`, reset per run), 38 tests *(written; awaiting DB)*
 
 ### 1.2 Event log
 - [ ] Monthly-partitioned `audit_log` table, plus a DEFAULT partition and indexes *(built; awaiting DB)*
@@ -45,7 +50,7 @@ Legend: `[x]` verified (unit tests, plus a smoke test of the running API) · `[ 
 
 ### 1.5 Users and authentication
 - [x] Users CRUD (`user.manage`): create = invite, disable revokes sessions, enable, resend-invite
-- [x] System mail via `@nestjs/mail` (SMTP from env; written to the log when `SMTP_HOST` is unset)
+- [x] System mail via `@nestjs/mail` + Resend (`RESEND_API_KEY`, required in production; written to the log when unset). Idempotency keys stop retries from sending twice
 - [ ] Invite email with a 72h hashed single-use token *(built; awaiting DB)*
 - [ ] Accept invite by setting a password, then signed in *(built; awaiting DB)*
 - [x] Email/password login (timing-safe, same 401 for every failure, failures logged) and logout

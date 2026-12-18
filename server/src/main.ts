@@ -1,7 +1,7 @@
-import { StandardSchemaValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module.js';
+import { createValidationPipe } from './common/api-response.js';
 import { requestContextMiddleware } from './common/request-context.js';
 
 async function bootstrap() {
@@ -15,7 +15,7 @@ async function bootstrap() {
   app.disable('x-powered-by');
   app.enableCors({ origin: [web], credentials: true });
   app.enableCsrfProtection({ trustedOrigins: [web] });
-  app.useGlobalPipes(new StandardSchemaValidationPipe());
+  app.useGlobalPipes(createValidationPipe());
   app.enableShutdownHooks();
 
   await app.listen(process.env.PORT ?? 3000);

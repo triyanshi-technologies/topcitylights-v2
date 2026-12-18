@@ -22,7 +22,7 @@ CREATE TABLE "users" (
     "status" "UserStatus" NOT NULL DEFAULT 'INVITED',
     "last_login_at" TIMESTAMPTZ,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ NOT NULL,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "users_pkey" PRIMARY KEY ("id")
 );
@@ -36,7 +36,7 @@ CREATE TABLE "roles" (
     "permissions" TEXT[] DEFAULT ARRAY[]::TEXT[],
     "data_scope" "DataScope" NOT NULL DEFAULT 'OWN',
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ NOT NULL,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "roles_pkey" PRIMARY KEY ("id")
 );
@@ -47,7 +47,7 @@ CREATE TABLE "departments" (
     "name" TEXT NOT NULL,
     "parent_id" UUID,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updated_at" TIMESTAMPTZ NOT NULL,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "departments_pkey" PRIMARY KEY ("id")
 );
@@ -56,7 +56,8 @@ CREATE TABLE "departments" (
 CREATE TABLE "sessions" (
     "id" TEXT NOT NULL,
     "user_id" TEXT NOT NULL,
-    "created_at" TIMESTAMPTZ NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expires_at" TIMESTAMPTZ NOT NULL,
     "last_active_at" TIMESTAMPTZ NOT NULL,
     "mfa" TEXT,
@@ -72,7 +73,8 @@ CREATE TABLE "email_tokens" (
     "user_id" TEXT NOT NULL,
     "email" TEXT NOT NULL,
     "fingerprint" TEXT,
-    "created_at" TIMESTAMPTZ NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expires_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "email_tokens_pkey" PRIMARY KEY ("id")
@@ -82,7 +84,8 @@ CREATE TABLE "email_tokens" (
 CREATE TABLE "oidc_states" (
     "state" TEXT NOT NULL,
     "data" JSONB NOT NULL,
-    "created_at" TIMESTAMPTZ NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expires_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "oidc_states_pkey" PRIMARY KEY ("state")
@@ -93,6 +96,7 @@ CREATE TABLE "invites" (
     "id" TEXT NOT NULL,
     "user_id" UUID NOT NULL,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "expires_at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "invites_pkey" PRIMARY KEY ("id")
@@ -105,6 +109,8 @@ CREATE TABLE "mfa_totp" (
     "confirmed" BOOLEAN NOT NULL DEFAULT false,
     "pending_secret" TEXT,
     "last_used_step" INTEGER,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "mfa_totp_pkey" PRIMARY KEY ("user_id")
 );
@@ -113,6 +119,8 @@ CREATE TABLE "mfa_totp" (
 CREATE TABLE "mfa_recovery_codes" (
     "user_id" TEXT NOT NULL,
     "hash" TEXT NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "mfa_recovery_codes_pkey" PRIMARY KEY ("user_id","hash")
 );
@@ -122,6 +130,8 @@ CREATE TABLE "mfa_failures" (
     "id" BIGSERIAL NOT NULL,
     "user_id" TEXT NOT NULL,
     "at" BIGINT NOT NULL,
+    "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "mfa_failures_pkey" PRIMARY KEY ("id")
 );
@@ -141,6 +151,7 @@ CREATE TABLE "audit_log" (
     "user_agent" TEXT,
     "request_id" TEXT,
     "meta" JSONB,
+    "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "audit_log_pkey" PRIMARY KEY ("id","created_at")
 ) PARTITION BY RANGE ("created_at"); -- hand-edited: monthly partitions live in schema audit_parts
@@ -317,5 +328,26 @@ END $$;
 CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON users       FOR EACH ROW EXECUTE FUNCTION audit_row();
 CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON roles       FOR EACH ROW EXECUTE FUNCTION audit_row();
 CREATE TRIGGER audit AFTER INSERT OR UPDATE OR DELETE ON departments FOR EACH ROW EXECUTE FUNCTION audit_row();
+
+-- ===========================================================================
+-- Hand-written: updated_at for writes that bypass Prisma (raw SQL, psql).
+-- Prisma sets it itself on its writes; this makes the column true for all of them.
+-- audit_log is append-only, so it has no such trigger.
+-- ===========================================================================
+
+CREATE FUNCTION touch_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+DO $$
+DECLARE t text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['users','roles','departments','sessions','email_tokens','oidc_states',
+                           'invites','mfa_totp','mfa_recovery_codes','mfa_failures'] LOOP
+    EXECUTE format('CREATE TRIGGER touch_updated_at BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION touch_updated_at()', t);
+  END LOOP;
+END $$;
 
 SELECT audit_maintain();

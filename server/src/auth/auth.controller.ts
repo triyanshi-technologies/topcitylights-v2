@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, Get, HttpCode, Logger, NotFoundException, Param, Post, Query, Redirect, UnauthorizedException, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Logger, Param, Post, Query, Redirect, UnauthorizedException, UseGuards } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OidcService, PasswordResetService, Public, SignInService } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import { AuditService } from '../audit/audit.service.js';
+import { RawResponse } from '../common/api-response.js';
+import { AppError, ErrorCode } from '../common/errors.js';
 import type { Env } from '../config/env.js';
 import { UsersRepository } from '../users/users.repository.js';
 import { CredentialsService } from './credentials.service.js';
@@ -35,7 +37,7 @@ export class AuthController {
     const user = await this.credentials.verify(body.email, body.password);
     if (!user) {
       await this.audit.log({ action: 'auth.login_failed', actorId: null, meta: { email: body.email } });
-      throw new UnauthorizedException('Invalid email or password');
+      throw new AppError(401, ErrorCode.INVALID_CREDENTIALS, 'Invalid email or password');
     }
     const { session } = await this.signInService.signIn(user.id, { method: 'password' });
     await this.users.markLogin(user.id);
@@ -43,7 +45,7 @@ export class AuthController {
   }
 
   @Post('logout')
-  @HttpCode(204)
+  @HttpCode(200)
   @Can.Anyone()
   async logout() {
     if (!(await this.signInService.signOut())) throw new UnauthorizedException();
@@ -54,8 +56,8 @@ export class AuthController {
   @Post('mfa/verify')
   @HttpCode(200)
   async verifyMfa(@Body({ schema: mfaVerifySchema }) body: z.infer<typeof mfaVerifySchema>) {
-    if (!(await this.signInService.completeMfa(body))) throw new UnauthorizedException('Invalid code');
-    return { ok: true };
+    if (!(await this.signInService.completeMfa(body))) throw new AppError(401, ErrorCode.INVALID_MFA_CODE, 'Invalid or expired code');
+    return { mfaVerified: true };
   }
 
   /** Always 202, at once: the answer doesn't reveal whether the email has an account. */
@@ -64,6 +66,7 @@ export class AuthController {
   @HttpCode(202)
   forgot(@Body({ schema: forgotSchema }) body: z.infer<typeof forgotSchema>) {
     this.resets.request(body.email);
+    return { message: 'If an account exists for this email, a reset link is on its way.' };
   }
 
   @Public()
@@ -71,8 +74,8 @@ export class AuthController {
   @HttpCode(200)
   async reset(@Body({ schema: resetSchema }) body: z.infer<typeof resetSchema>) {
     const result = await this.resets.reset(body.token, body.password);
-    if (!result) throw new BadRequestException('Invalid or expired reset link');
-    return { ok: true };
+    if (!result) throw new AppError(400, ErrorCode.INVALID_TOKEN, 'Invalid or expired reset link');
+    return { passwordReset: true };
   }
 
   /** Sets the first password from an invite link, then signs the user in. */
@@ -83,13 +86,14 @@ export class AuthController {
     const userId = await this.invites.accept(body.token, body.password);
     await this.signInService.signIn(userId, { method: 'invite' });
     await this.users.markLogin(userId);
-    return { ok: true };
+    return { signedIn: true };
   }
 
   /** Starts Google sign-in. 404 when Google isn't configured. */
   @Public()
   @Get('oidc/:provider')
   @Redirect()
+  @RawResponse()
   startOidc(@Param('provider') provider: string, @Query('redirectTo') redirectTo?: string) {
     this.requireGoogle(provider);
     return this.oidc.start(provider, { redirectTo });
@@ -98,6 +102,7 @@ export class AuthController {
   @Public()
   @Get('oidc/:provider/callback')
   @Redirect()
+  @RawResponse()
   async finishOidc(@Param('provider') provider: string, @Query() query: Record<string, unknown>) {
     this.requireGoogle(provider);
     const web = this.config.get('WEB_ORIGIN', { infer: true });
@@ -112,6 +117,6 @@ export class AuthController {
   }
 
   private requireGoogle(provider: string) {
-    if (provider !== 'google' || !this.config.get('GOOGLE_CLIENT_ID', { infer: true })) throw new NotFoundException();
+    if (provider !== 'google' || !this.config.get('GOOGLE_CLIENT_ID', { infer: true })) throw new AppError(404, ErrorCode.NOT_FOUND, 'Sign-in provider not available');
   }
 }

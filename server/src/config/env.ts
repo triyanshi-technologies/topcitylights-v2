@@ -16,16 +16,18 @@ const envSchema = z
     ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters'),
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
-    /** Unset: mail is written to the log (dev). */
-    SMTP_HOST: optional,
-    SMTP_PORT: z.coerce.number().int().positive().default(587),
-    SMTP_USER: optional,
-    SMTP_PASS: optional,
-    MAIL_FROM: z.string().default('TopCity CRM <no-reply@localhost>'),
+    /** Resend API key (re_...). Unset: mail is written to the log instead (dev). */
+    RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with re_').optional(),
+    /** Must be on a domain verified in Resend. */
+    MAIL_FROM: z.string().default('TopCity CRM <no-reply@topcity.com>'),
   })
   .refine((e) => !e.GOOGLE_CLIENT_ID || e.GOOGLE_CLIENT_SECRET, {
     path: ['GOOGLE_CLIENT_SECRET'],
     message: 'GOOGLE_CLIENT_SECRET is required when GOOGLE_CLIENT_ID is set',
+  })
+  .refine((e) => e.NODE_ENV !== 'production' || e.RESEND_API_KEY, {
+    path: ['RESEND_API_KEY'],
+    message: 'RESEND_API_KEY is required in production (invites and password resets are emailed)',
   });
 
 export type Env = z.infer<typeof envSchema>;

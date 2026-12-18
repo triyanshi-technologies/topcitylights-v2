@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { isIP } from 'node:net';
+import { Page } from '../common/api-response.js';
 import { RequestContext } from '../common/request-context.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -80,9 +81,9 @@ export class AuditService {
     });
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
-    return {
-      items: page.map((r) => ({ ...r, id: r.id.toString() })),
-      nextCursor: rows.length > q.limit && last ? encodeCursor(last.createdAt, last.id) : null,
-    };
+    return new Page(
+      page.map((r) => ({ ...r, id: r.id.toString() })),
+      rows.length > q.limit && last ? encodeCursor(last.createdAt, last.id) : null,
+    );
   }
 }
