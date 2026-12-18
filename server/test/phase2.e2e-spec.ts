@@ -8,9 +8,16 @@ import {
   errorOf,
   lastAudit,
   login,
+  PUBLIC_IP,
   startApp,
   TEST_DB,
+  waitForLocation,
 } from './harness.js';
+
+const CHROME_WIN =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+const IPHONE =
+  'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
 describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
   let app: INestApplication;
@@ -19,6 +26,7 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
   let adminId: string;
   let adminCookie: string;
   let salesCookie: string;
+  let samId: string;
 
   beforeAll(async () => {
     ({ app, prisma, roles, adminId, adminCookie } = await startApp());
@@ -144,6 +152,97 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
       expect(
         res.body.details.map((d: { field: string }) => d.field).sort(),
       ).toEqual(['countryCode', 'logoUrl', 'timezone']);
+    });
+  });
+
+  describe('login history', () => {
+    beforeAll(async () => {
+      samId = await createUser(
+        'sam@topcity.test',
+        roles.Salesperson!.id,
+        'sam-password',
+      );
+    });
+
+    it('a password login is recorded with device and location', async () => {
+      await login('sam@topcity.test', 'sam-password', {
+        ...PUBLIC_IP,
+        'User-Agent': CHROME_WIN,
+      });
+      expect(await waitForLocation(samId)).toMatchObject({
+        success: true,
+        method: 'password',
+        mfaPending: false,
+        ip: '8.8.8.8',
+        browser: 'Chrome 131',
+        os: 'Windows',
+        deviceType: 'desktop',
+        locationStatus: 'RESOLVED',
+        countryCode: 'IN',
+        region: 'GJ',
+        city: 'Surat',
+      });
+    });
+
+    it('a local IP gets UNKNOWN without a lookup', async () => {
+      await login('sam@topcity.test', 'sam-password', { 'User-Agent': IPHONE });
+      expect(await waitForLocation(samId)).toMatchObject({
+        locationStatus: 'UNKNOWN',
+        os: 'iOS 17',
+        deviceType: 'mobile',
+      });
+    });
+
+    it('a wrong password on a real account is recorded; an unknown email is not', async () => {
+      const before = await prisma.base.loginEvent.count();
+      await anon()
+        .post('/auth/login', { email: 'sam@topcity.test', password: 'nope' })
+        .expect(401);
+      await anon()
+        .post('/auth/login', { email: 'ghost@topcity.test', password: 'nope' })
+        .expect(401);
+      const added = await prisma.base.loginEvent.findMany({
+        orderBy: { id: 'desc' },
+        take: (await prisma.base.loginEvent.count()) - before,
+      });
+      expect(added).toHaveLength(1);
+      expect(added[0]).toMatchObject({
+        userId: samId,
+        success: false,
+        failureReason: 'wrong_password',
+      });
+    });
+
+    it('the daily job deletes rows older than 12 months and keeps younger ones', async () => {
+      const monthsAgo = (n: number) =>
+        new Date(Date.now() - n * 30.5 * 24 * 3600_000);
+      const old = await prisma.base.loginEvent.create({
+        data: {
+          userId: samId,
+          at: monthsAgo(13),
+          success: true,
+          method: 'password',
+          locationStatus: 'UNKNOWN',
+        },
+      });
+      const young = await prisma.base.loginEvent.create({
+        data: {
+          userId: samId,
+          at: monthsAgo(11),
+          success: true,
+          method: 'password',
+          locationStatus: 'UNKNOWN',
+        },
+      });
+      const { LoginHistoryJob } =
+        await import('../src/account/login-history.job.js');
+      await app.get(LoginHistoryJob).run();
+      expect(
+        await prisma.base.loginEvent.findUnique({ where: { id: old.id } }),
+      ).toBeNull();
+      expect(
+        await prisma.base.loginEvent.findUnique({ where: { id: young.id } }),
+      ).not.toBeNull();
     });
   });
 });

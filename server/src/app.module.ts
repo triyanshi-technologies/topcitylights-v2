@@ -5,6 +5,7 @@ import { AuthenticationModule, google } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
+import { AccountModule } from './account/account.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ApiResponseInterceptor } from './common/api-response.js';
@@ -90,6 +91,7 @@ import { UsersModule } from './users/users.module.js';
     DepartmentsModule,
     UsersModule,
     SettingsModule,
+    AccountModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },

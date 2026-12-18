@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AuthenticationRegistry, SessionCookieProvider, type SessionRecord } from '@nestjs/authentication';
+import {
+  AuthenticationRegistry,
+  SessionCookieProvider,
+  type SessionRecord,
+} from '@nestjs/authentication';
 import { UsersRepository } from '../users/users.repository.js';
 import type { AuthUser } from './auth-user.js';
 

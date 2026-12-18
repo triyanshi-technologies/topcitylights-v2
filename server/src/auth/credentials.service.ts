@@ -16,10 +16,16 @@ export class CredentialsService {
    */
   async verify(email: string, password: string): Promise<AuthUser | null> {
     const found = await this.users.findCredentials(email);
-    const valid = await this.hasher.verify(password, found?.passwordHash ?? undefined);
+    const valid = await this.hasher.verify(
+      password,
+      found?.passwordHash ?? undefined,
+    );
     if (!valid || !found?.passwordHash) return null;
     if (this.hasher.needsRehash(found.passwordHash)) {
-      await this.users.updatePasswordHash(found.user.id, await this.hasher.hash(password));
+      await this.users.updatePasswordHash(
+        found.user.id,
+        await this.hasher.hash(password),
+      );
     }
     return found.user;
   }

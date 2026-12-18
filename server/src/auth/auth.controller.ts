@@ -22,6 +22,7 @@ import {
 import { Can } from '@nestjs/authorization';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
+import { LoginHistoryService } from '../account/login-history.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { RawResponse } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
@@ -52,6 +53,7 @@ export class AuthController {
     private readonly audit: AuditService,
     private readonly oidc: OidcService,
     private readonly config: ConfigService<Env, true>,
+    private readonly loginHistory: LoginHistoryService,
   ) {}
 
   @Public()
@@ -67,6 +69,7 @@ export class AuthController {
         actorId: null,
         meta: { email: body.email },
       });
+      await this.loginHistory.recordFailedPassword(body.email);
       throw new AppError(
         401,
         ErrorCode.INVALID_CREDENTIALS,

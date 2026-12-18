@@ -26,14 +26,21 @@ const opt = <T>(v: T | null): T | undefined => v ?? undefined;
  * These tables are not audited row by row: sign-ins are logged as auth events.
  */
 @Injectable()
-export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcStateStore, MfaStore {
+export class PrismaAuthStore
+  implements SessionStore, EmailTokenStore, OidcStateStore, MfaStore
+{
   private readonly db: PrismaClient;
   /** Overridable in tests (the contract's maxPending cases). */
   maxPending = MAX_PENDING;
 
   constructor(prisma: PrismaService, storage: AuthenticationStorage) {
     this.db = prisma.base;
-    storage.registerSource({ sessions: this, emailTokens: this, oidcStates: this, mfa: this });
+    storage.registerSource({
+      sessions: this,
+      emailTokens: this,
+      oidcStates: this,
+      mfa: this,
+    });
   }
 
   // ---- sessions ---------------------------------------------------------
@@ -44,7 +51,9 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   }
 
   async createSession(r: SessionRecord): Promise<void> {
-    await this.db.session.deleteMany({ where: { expiresAt: { lte: r.createdAt } } });
+    await this.db.session.deleteMany({
+      where: { expiresAt: { lte: r.createdAt } },
+    });
     await this.db.session.create({
       data: {
         id: r.id,
@@ -59,7 +68,10 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   }
 
   async touchSession(id: string, lastActiveAt: Date): Promise<void> {
-    await this.db.session.updateMany({ where: { id, lastActiveAt: { lt: lastActiveAt } }, data: { lastActiveAt } });
+    await this.db.session.updateMany({
+      where: { id, lastActiveAt: { lt: lastActiveAt } },
+      data: { lastActiveAt },
+    });
   }
 
   async deleteSession(id: string): Promise<boolean> {
@@ -67,7 +79,9 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   }
 
   async listUserSessions(userId: string): Promise<SessionRecord[]> {
-    return (await this.db.session.findMany({ where: { userId } })).map(toSession);
+    return (await this.db.session.findMany({ where: { userId } })).map(
+      toSession,
+    );
   }
 
   async deleteUserSessions(userId: string): Promise<void> {
@@ -77,17 +91,32 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   // ---- email tokens (password reset) ------------------------------------
 
   async saveEmailToken(r: EmailTokenRecord): Promise<void> {
-    await this.db.emailToken.deleteMany({ where: { expiresAt: { lte: r.createdAt } } });
-    await this.db.emailToken.create({ data: { ...r, fingerprint: r.fingerprint } });
+    await this.db.emailToken.deleteMany({
+      where: { expiresAt: { lte: r.createdAt } },
+    });
+    await this.db.emailToken.create({
+      data: { ...r, fingerprint: r.fingerprint },
+    });
     await this.db.$executeRaw`
       DELETE FROM email_tokens WHERE id IN (
         SELECT id FROM email_tokens ORDER BY expires_at
         LIMIT greatest((SELECT count(*) FROM email_tokens) - ${this.maxPending}, 0))`;
   }
 
-  async consumeEmailToken(id: string, purpose: EmailTokenPurpose): Promise<EmailTokenRecord | undefined> {
+  async consumeEmailToken(
+    id: string,
+    purpose: EmailTokenPurpose,
+  ): Promise<EmailTokenRecord | undefined> {
     const rows = await this.db.$queryRaw<
-      { id: string; purpose: string; user_id: string; email: string; fingerprint: string | null; created_at: Date; expires_at: Date }[]
+      {
+        id: string;
+        purpose: string;
+        user_id: string;
+        email: string;
+        fingerprint: string | null;
+        created_at: Date;
+        expires_at: Date;
+      }[]
     >`DELETE FROM email_tokens WHERE id = ${id} AND purpose = ${purpose} RETURNING *`;
     const t = rows[0];
     if (!t) return undefined;
@@ -102,16 +131,26 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
     };
   }
 
-  async deleteUserEmailTokens(userId: string, purpose: EmailTokenPurpose): Promise<void> {
+  async deleteUserEmailTokens(
+    userId: string,
+    purpose: EmailTokenPurpose,
+  ): Promise<void> {
     await this.db.emailToken.deleteMany({ where: { userId, purpose } });
   }
 
   // ---- Google logins in progress -----------------------------------------
 
   async saveOidcState(t: OidcTransaction): Promise<void> {
-    await this.db.oidcState.deleteMany({ where: { expiresAt: { lte: t.createdAt } } });
+    await this.db.oidcState.deleteMany({
+      where: { expiresAt: { lte: t.createdAt } },
+    });
     await this.db.oidcState.create({
-      data: { state: t.state, data: JSON.parse(JSON.stringify(t)), createdAt: t.createdAt, expiresAt: t.expiresAt },
+      data: {
+        state: t.state,
+        data: JSON.parse(JSON.stringify(t)),
+        createdAt: t.createdAt,
+        expiresAt: t.expiresAt,
+      },
     });
     await this.db.$executeRaw`
       DELETE FROM oidc_states WHERE state IN (
@@ -120,9 +159,17 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   }
 
   async consumeOidcState(state: string): Promise<OidcTransaction | undefined> {
-    const rows = await this.db.$queryRaw<{ data: OidcTransaction }[]>`DELETE FROM oidc_states WHERE state = ${state} RETURNING data`;
+    const rows = await this.db.$queryRaw<
+      { data: OidcTransaction }[]
+    >`DELETE FROM oidc_states WHERE state = ${state} RETURNING data`;
     const d = rows[0]?.data;
-    return d && { ...d, createdAt: new Date(d.createdAt), expiresAt: new Date(d.expiresAt) };
+    return (
+      d && {
+        ...d,
+        createdAt: new Date(d.createdAt),
+        expiresAt: new Date(d.expiresAt),
+      }
+    );
   }
 
   // ---- TOTP ---------------------------------------------------------------
@@ -130,7 +177,12 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   async getTotp(userId: string): Promise<TotpRecord | undefined> {
     const t = await this.db.mfaTotp.findUnique({ where: { userId } });
     return t
-      ? { secret: t.secret, confirmed: t.confirmed, pendingSecret: opt(t.pendingSecret), lastUsedStep: opt(t.lastUsedStep) }
+      ? {
+          secret: t.secret,
+          confirmed: t.confirmed,
+          pendingSecret: opt(t.pendingSecret),
+          lastUsedStep: opt(t.lastUsedStep),
+        }
       : undefined;
   }
 
@@ -160,27 +212,44 @@ export class PrismaAuthStore implements SessionStore, EmailTokenStore, OidcState
   async saveRecoveryCodes(userId: string, hashes: string[]): Promise<void> {
     await this.db.$transaction([
       this.db.mfaRecoveryCode.deleteMany({ where: { userId } }),
-      this.db.mfaRecoveryCode.createMany({ data: hashes.map((hash) => ({ userId, hash })) }),
+      this.db.mfaRecoveryCode.createMany({
+        data: hashes.map((hash) => ({ userId, hash })),
+      }),
     ]);
   }
 
   async consumeRecoveryCode(userId: string, hash: string): Promise<boolean> {
-    return (await this.db.mfaRecoveryCode.deleteMany({ where: { userId, hash } })).count > 0;
+    return (
+      (await this.db.mfaRecoveryCode.deleteMany({ where: { userId, hash } }))
+        .count > 0
+    );
   }
 
   countRecoveryCodes(userId: string): Promise<number> {
     return this.db.mfaRecoveryCode.count({ where: { userId } });
   }
 
-  async recordMfaFailure(userId: string, windowMs: number, now: number): Promise<number> {
+  async recordMfaFailure(
+    userId: string,
+    windowMs: number,
+    now: number,
+  ): Promise<number> {
     const since = BigInt(now - windowMs);
-    await this.db.mfaFailure.deleteMany({ where: { userId, at: { lte: since } } });
+    await this.db.mfaFailure.deleteMany({
+      where: { userId, at: { lte: since } },
+    });
     await this.db.mfaFailure.create({ data: { userId, at: BigInt(now) } });
     return this.db.mfaFailure.count({ where: { userId, at: { gt: since } } });
   }
 
-  countMfaFailures(userId: string, windowMs: number, now: number): Promise<number> {
-    return this.db.mfaFailure.count({ where: { userId, at: { gt: BigInt(now - windowMs) } } });
+  countMfaFailures(
+    userId: string,
+    windowMs: number,
+    now: number,
+  ): Promise<number> {
+    return this.db.mfaFailure.count({
+      where: { userId, at: { gt: BigInt(now - windowMs) } },
+    });
   }
 
   async clearMfaFailures(userId: string): Promise<void> {

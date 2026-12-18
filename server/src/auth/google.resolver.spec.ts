@@ -11,10 +11,17 @@ const profile = (over: Partial<OidcProfile> = {}): OidcProfile => ({
   ...over,
 });
 
-function setup({ bySub = null as object | null, byEmail = null as object | null } = {}) {
+function setup({
+  bySub = null as object | null,
+  byEmail = null as object | null,
+} = {}) {
   const prisma = {
     base: {
-      user: { findUnique: vi.fn().mockResolvedValue(bySub), findFirst: vi.fn().mockResolvedValue(byEmail), update: vi.fn() },
+      user: {
+        findUnique: vi.fn().mockResolvedValue(bySub),
+        findFirst: vi.fn().mockResolvedValue(byEmail),
+        update: vi.fn(),
+      },
       invite: { deleteMany: vi.fn() },
     },
     db: { user: { update: vi.fn() } },
@@ -22,12 +29,19 @@ function setup({ bySub = null as object | null, byEmail = null as object | null 
   const registry = { registerHandler: vi.fn() } as any;
   const config = { get: vi.fn().mockReturnValue('client-id') } as any;
   const audit = { log: vi.fn() } as any;
-  return { resolver: new GoogleResolver(registry, config, prisma, audit), prisma, registry };
+  return {
+    resolver: new GoogleResolver(registry, config, prisma, audit),
+    prisma,
+    registry,
+  };
 }
 
 describe('GoogleResolver', () => {
   it('registers itself only when Google is configured', () => {
-    expect(setup().registry.registerHandler).toHaveBeenCalledWith('oidc', expect.anything());
+    expect(setup().registry.registerHandler).toHaveBeenCalledWith(
+      'oidc',
+      expect.anything(),
+    );
   });
 
   it('signs in a user already linked by Google subject', async () => {
@@ -46,21 +60,36 @@ describe('GoogleResolver', () => {
   });
 
   it('refuses an unverified email', async () => {
-    const { resolver, prisma } = setup({ byEmail: { id: 'u1', status: 'INVITED' } });
-    expect(await resolver.resolveUser(profile({ emailVerified: false }))).toBeNull();
+    const { resolver, prisma } = setup({
+      byEmail: { id: 'u1', status: 'INVITED' },
+    });
+    expect(
+      await resolver.resolveUser(profile({ emailVerified: false })),
+    ).toBeNull();
     expect(prisma.base.user.findFirst).not.toHaveBeenCalled();
   });
 
   it('links an invited user by lowercased email, activates them and burns their invites', async () => {
-    const { resolver, prisma } = setup({ byEmail: { id: 'u1', status: 'INVITED' } });
+    const { resolver, prisma } = setup({
+      byEmail: { id: 'u1', status: 'INVITED' },
+    });
     expect(await resolver.resolveUser(profile())).toEqual({ id: 'u1' });
-    expect(prisma.base.user.findFirst.mock.calls[0][0].where.email).toBe('ana@topcity.com');
-    expect(prisma.db.user.update).toHaveBeenCalledWith({ where: { id: 'u1' }, data: { googleSub: 'g-123', status: 'ACTIVE' } });
-    expect(prisma.base.invite.deleteMany).toHaveBeenCalledWith({ where: { userId: 'u1' } });
+    expect(prisma.base.user.findFirst.mock.calls[0][0].where.email).toBe(
+      'ana@topcity.com',
+    );
+    expect(prisma.db.user.update).toHaveBeenCalledWith({
+      where: { id: 'u1' },
+      data: { googleSub: 'g-123', status: 'ACTIVE' },
+    });
+    expect(prisma.base.invite.deleteMany).toHaveBeenCalledWith({
+      where: { userId: 'u1' },
+    });
   });
 
   it('ignores other providers', async () => {
     const { resolver } = setup({ bySub: { id: 'u1', status: 'ACTIVE' } });
-    expect(await resolver.resolveUser(profile({ provider: 'github' }))).toBeNull();
+    expect(
+      await resolver.resolveUser(profile({ provider: 'github' })),
+    ).toBeNull();
   });
 });

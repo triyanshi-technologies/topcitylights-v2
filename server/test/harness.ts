@@ -11,7 +11,7 @@ import { PasswordHasher } from '@nestjs/authentication';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
 import { ThrottlerGuard } from '@nestjs/throttler';
 import request from 'supertest';
-import { expect } from 'vitest';
+import { expect, vi } from 'vitest';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL;
 export const WEB = 'http://localhost:5173';
@@ -43,6 +43,7 @@ export async function startApp() {
     WEB_ORIGIN: WEB,
     ENCRYPTION_KEY: 'test-encryption-key-0123456789abcdef',
     NODE_ENV: 'test',
+    GEOIP_ENABLED: 'true',
   });
   delete process.env.GOOGLE_CLIENT_ID;
   delete process.env.RESEND_API_KEY;
@@ -55,6 +56,12 @@ export async function startApp() {
   const { PrismaService } = await import('../src/prisma/prisma.service.js');
   const { configureApp } = await import('../src/app.setup.js');
   const { BUILT_IN_ROLES } = await import('../src/rbac/permissions.js');
+
+  const { GeoIpService } = await import('../src/account/geoip.service.js');
+  // Never call api.country.is from tests: every public IP "is" in Surat, Gujarat.
+  vi.spyOn(GeoIpService.prototype, 'fetchFromApi').mockResolvedValue(
+    FAKE_LOCATION,
+  );
 
   const mail = new InMemoryMailTransport();
   const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
@@ -182,3 +189,27 @@ export const lastAudit = (where: object) =>
     where,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
   });
+
+export const FAKE_LOCATION = {
+  status: 'RESOLVED' as const,
+  countryCode: 'IN',
+  region: 'GJ',
+  city: 'Surat',
+};
+/** A public IP for X-Forwarded-For (trust proxy is 1 hop), so the location lookup runs. */
+export const PUBLIC_IP = { 'X-Forwarded-For': '8.8.8.8' };
+
+/** The newest login_events row of a user once its location is filled in. */
+export async function waitForLocation(userId: string) {
+  return vi.waitFor(
+    async () => {
+      const row = await prisma.base.loginEvent.findFirst({
+        where: { userId },
+        orderBy: { id: 'desc' },
+      });
+      expect(row?.locationStatus).not.toBe('PENDING');
+      return row;
+    },
+    { timeout: 20_000, interval: 250 },
+  );
+}

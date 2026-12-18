@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { AuthenticationRegistry, PasswordResetHandler, type PasswordResetLink } from '@nestjs/authentication';
+import {
+  AuthenticationRegistry,
+  PasswordResetHandler,
+  type PasswordResetLink,
+} from '@nestjs/authentication';
 import { SystemMail } from '../mail/system-mail.service.js';
 import { UsersRepository } from '../users/users.repository.js';
 
