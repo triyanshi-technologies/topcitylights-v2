@@ -28,14 +28,12 @@ function setup(
     },
     db: {
       user: {
-        create: vi
-          .fn()
-          .mockResolvedValue({
-            id: 'new',
-            email: 'n@x.io',
-            name: 'N',
-            status: 'INVITED',
-          }),
+        create: vi.fn().mockResolvedValue({
+          id: 'new',
+          email: 'n@x.io',
+          name: 'N',
+          status: 'INVITED',
+        }),
         update: vi.fn(),
       },
     },

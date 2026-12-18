@@ -13,6 +13,10 @@ export const loginSchema = z.object({
   email,
   password: z.string().min(1).max(4096),
 });
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(4096),
+  newPassword,
+});
 export const forgotSchema = z.object({ email });
 export const resetSchema = z.object({
   token: z.string().min(10).max(200),

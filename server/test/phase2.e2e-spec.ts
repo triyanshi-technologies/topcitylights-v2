@@ -245,4 +245,78 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
       ).not.toBeNull();
     });
   });
+
+  describe('profile', () => {
+    it('GET /me has the profile and the previous sign-in with its location', async () => {
+      const cookie = await login('sam@topcity.test', 'sam-password', PUBLIC_IP);
+      const me = (await as(cookie).get('/me').expect(200)).body.data;
+      expect(me).toMatchObject({
+        email: 'sam@topcity.test',
+        phone: null,
+        avatarUrl: null,
+        department: null,
+        role: { name: 'Salesperson' },
+        mfaEnabled: false,
+      });
+      expect(me.lastLogin).toMatchObject({
+        success: true,
+        location: { status: expect.any(String) },
+      });
+    });
+
+    it('PATCH /me changes name, phone and avatar only, and is logged', async () => {
+      const cookie = await login('sam@topcity.test', 'sam-password');
+      const res = await as(cookie)
+        .patch('/me', {
+          name: 'Sam S',
+          phone: '+91 98765 43210',
+          avatarUrl: 'https://cdn.topcity.test/sam.png',
+          roleId: roles.Admin!.id,
+        })
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        name: 'Sam S',
+        phone: '+91 98765 43210',
+        avatarUrl: 'https://cdn.topcity.test/sam.png',
+        role: { name: 'Salesperson' },
+      });
+      expect(
+        await lastAudit({ action: 'user.profile_updated', actorId: samId }),
+      ).toBeTruthy();
+      expect(
+        errorOf(
+          await as(cookie)
+            .patch('/me', { avatarUrl: 'http://insecure.test/a.png' })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+    });
+
+    it('password change: wrong current is 400; success keeps this device and signs out the others', async () => {
+      const here = await login('sam@topcity.test', 'sam-password');
+      const elsewhere = await login('sam@topcity.test', 'sam-password');
+      const wrong = await as(here)
+        .post('/me/password', {
+          currentPassword: 'nope',
+          newPassword: 'sam-password-2',
+        })
+        .expect(400);
+      expect(errorOf(wrong)).toBe('INVALID_CURRENT_PASSWORD');
+
+      const ok = await as(here)
+        .post('/me/password', {
+          currentPassword: 'sam-password',
+          newPassword: 'sam-password-2',
+        })
+        .expect(200);
+      expect(ok.body.data).toMatchObject({ passwordChanged: true });
+      expect(ok.body.data.signedOutOtherSessions).toBeGreaterThanOrEqual(1);
+      await as(here).get('/me').expect(200);
+      await as(elsewhere).get('/me').expect(401);
+      await login('sam@topcity.test', 'sam-password-2');
+      expect(
+        await lastAudit({ action: 'user.password_changed', entityId: samId }),
+      ).toBeTruthy();
+    });
+  });
 });

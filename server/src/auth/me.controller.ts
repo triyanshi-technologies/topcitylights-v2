@@ -1,16 +1,27 @@
 import { ApiCookieAuth } from '@nestjs/swagger';
-import { Body, Controller, Delete, Get, HttpCode, Post } from '@nestjs/common';
 import {
+  Body,
+  Controller,
+  Delete,
+  HttpCode,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import {
+  CurrentSession,
   CurrentUser,
   MfaAlreadyEnrolledError,
   MfaService,
   SignInService,
+  type SessionRecord,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { z } from 'zod';
 import { AppError, ErrorCode } from '../common/errors.js';
 import type { AuthUser } from './auth-user.js';
-import { mfaCodeSchema } from './schemas.js';
+import { CredentialsService } from './credentials.service.js';
+import { changePasswordSchema, mfaCodeSchema } from './schemas.js';
 
 /** The signed-in user's own account. Every route is open to any signed-in user. */
 @ApiCookieAuth()
@@ -20,23 +31,26 @@ export class MeController {
   constructor(
     private readonly mfa: MfaService,
     private readonly signInService: SignInService,
+    private readonly credentials: CredentialsService,
   ) {}
 
-  @Get()
-  async me(@CurrentUser() user: AuthUser) {
-    return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      departmentId: user.departmentId,
-      role: {
-        id: user.role.id,
-        name: user.role.name,
-        dataScope: user.role.dataScope,
-      },
-      permissions: user.role.permissions,
-      mfaEnabled: await this.mfa.isEnrolled(user.id),
-    };
+  /** Rate-limited like sign-in: the current password is being guessed otherwise. */
+  @Post('password')
+  @HttpCode(200)
+  @UseGuards(ThrottlerGuard)
+  async changePassword(
+    @CurrentUser() user: AuthUser,
+    @CurrentSession() session: SessionRecord,
+    @Body({ schema: changePasswordSchema })
+    body: z.infer<typeof changePasswordSchema>,
+  ) {
+    const signedOutOtherSessions = await this.credentials.changePassword(
+      user.id,
+      body.currentPassword,
+      body.newPassword,
+      session.id,
+    );
+    return { passwordChanged: true, signedOutOtherSessions };
   }
 
   /** Step 1: a secret and an otpauth:// URI for the authenticator app (show it as a QR code). */

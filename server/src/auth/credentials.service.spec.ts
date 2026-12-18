@@ -10,7 +10,7 @@ async function setup(found: { passwordHash: string | null } | null) {
     findCredentials: vi.fn().mockResolvedValue(found && { user, ...found }),
     updatePasswordHash: vi.fn(),
   } as any;
-  return new CredentialsService(users, hasher);
+  return new CredentialsService(users, hasher, {} as any, {} as any);
 }
 
 describe('CredentialsService.verify', () => {
@@ -39,5 +39,78 @@ describe('CredentialsService.verify', () => {
     const spy = vi.spyOn(hasher, 'verify');
     await (await setup(null)).verify('nobody@b.c', 'whatever');
     expect(spy).toHaveBeenCalledWith('whatever', undefined);
+  });
+});
+
+describe('changePassword', () => {
+  function setup() {
+    const users = {
+      findPasswordHash: vi.fn(),
+      updatePasswordHash: vi.fn(),
+      findCredentials: vi.fn(),
+    };
+    const hasher = {
+      verify: vi.fn(),
+      hash: vi.fn().mockResolvedValue('new-hash'),
+      needsRehash: vi.fn(),
+    };
+    const sessions = {
+      list: vi
+        .fn()
+        .mockResolvedValue([{ id: 'keep' }, { id: 'a' }, { id: 'b' }]),
+      revokeAll: vi.fn(),
+    };
+    const audit = { log: vi.fn() };
+    return {
+      users,
+      hasher,
+      sessions,
+      audit,
+      svc: new CredentialsService(
+        users as any,
+        hasher as any,
+        sessions as any,
+        audit as any,
+      ),
+    };
+  }
+
+  it('PASSWORD_NOT_SET when the account has no password (Google-only)', async () => {
+    const { svc, users } = setup();
+    users.findPasswordHash.mockResolvedValue(null);
+    await expect(
+      svc.changePassword('u', 'x', 'new-password', 'keep'),
+    ).rejects.toMatchObject({ status: 400, errorCode: 'PASSWORD_NOT_SET' });
+  });
+
+  it('INVALID_CURRENT_PASSWORD on a wrong current password; nothing changes', async () => {
+    const { svc, users, hasher, sessions } = setup();
+    users.findPasswordHash.mockResolvedValue('old-hash');
+    hasher.verify.mockResolvedValue(false);
+    await expect(
+      svc.changePassword('u', 'wrong', 'new-password', 'keep'),
+    ).rejects.toMatchObject({
+      status: 400,
+      errorCode: 'INVALID_CURRENT_PASSWORD',
+    });
+    expect(users.updatePasswordHash).not.toHaveBeenCalled();
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
+  });
+
+  it('stores the new hash, ends every other session, logs it', async () => {
+    const { svc, users, hasher, sessions, audit } = setup();
+    users.findPasswordHash.mockResolvedValue('old-hash');
+    hasher.verify.mockResolvedValue(true);
+    expect(await svc.changePassword('u', 'right', 'new-password', 'keep')).toBe(
+      2,
+    );
+    expect(users.updatePasswordHash).toHaveBeenCalledWith('u', 'new-hash');
+    expect(sessions.revokeAll).toHaveBeenCalledWith('u', { except: 'keep' });
+    expect(audit.log).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'user.password_changed',
+        meta: { revokedSessions: 2 },
+      }),
+    );
   });
 });
