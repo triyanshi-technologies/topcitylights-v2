@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+import { validateEnv } from './env.js';
+
+const base = {
+  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  ENCRYPTION_KEY: 'x'.repeat(32),
+  APP_URL: 'http://localhost:3000',
+  WEB_ORIGIN: 'http://localhost:5173',
+};
+
+describe('validateEnv', () => {
+  it('parses a valid env and applies defaults', () => {
+    const env = validateEnv(base);
+    expect(env.PORT).toBe(3000);
+    expect(env.SMTP_PORT).toBe(587);
+    expect(env.GOOGLE_CLIENT_ID).toBeUndefined();
+  });
+
+  it('rejects a missing DATABASE_URL', () => {
+    const { DATABASE_URL: _, ...rest } = base;
+    expect(() => validateEnv(rest)).toThrow(/DATABASE_URL/);
+  });
+
+  it('rejects an ENCRYPTION_KEY shorter than 32 chars', () => {
+    expect(() => validateEnv({ ...base, ENCRYPTION_KEY: 'short' })).toThrow(/ENCRYPTION_KEY/);
+  });
+
+  it('requires the Google secret when the Google client id is set', () => {
+    expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE_CLIENT_SECRET/);
+  });
+});

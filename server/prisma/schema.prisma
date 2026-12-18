@@ -1,0 +1,189 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  DISABLED
+}
+
+enum DataScope {
+  OWN
+  DEPT
+  DEPT_TREE
+  ALL
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+}
+
+model User {
+  id           String      @id @default(uuid()) @db.Uuid
+  /// Always trimmed + lowercased by the API.
+  email        String      @unique
+  name         String
+  /// Read only by UsersRepository. Never returned, never audited.
+  passwordHash String?     @map("password_hash")
+  googleSub    String?     @unique @map("google_sub")
+  roleId       String      @map("role_id") @db.Uuid
+  role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  departmentId String?     @map("department_id") @db.Uuid
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  status       UserStatus  @default(INVITED)
+  lastLoginAt  DateTime?   @map("last_login_at") @db.Timestamptz
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime    @updatedAt @map("updated_at") @db.Timestamptz
+
+  invites Invite[]
+
+  @@index([roleId])
+  @@index([departmentId])
+  @@map("users")
+}
+
+model Role {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique
+  description String    @default("")
+  /// Built-in: read-only, clone to customize.
+  isSystem    Boolean   @default(false) @map("is_system")
+  /// Codes from src/rbac/permissions.ts.
+  permissions String[]  @default([])
+  dataScope   DataScope @default(OWN) @map("data_scope")
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz
+  users       User[]
+
+  @@map("roles")
+}
+
+model Department {
+  id        String       @id @default(uuid()) @db.Uuid
+  name      String
+  parentId  String?      @map("parent_id") @db.Uuid
+  parent    Department?  @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children  Department[] @relation("DepartmentTree")
+  users     User[]
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([parentId])
+  @@map("departments")
+}
+
+/// @nestjs/authentication SessionStore. id = SHA-256 of the cookie token.
+/// The library's tables hold user ids as plain text, without FKs: users are never hard-deleted,
+/// and the package's store contract tests run against them with synthetic ids.
+model Session {
+  id           String   @id
+  userId       String   @map("user_id")
+  createdAt    DateTime @map("created_at") @db.Timestamptz
+  expiresAt    DateTime @map("expires_at") @db.Timestamptz
+  lastActiveAt DateTime @map("last_active_at") @db.Timestamptz
+  mfa          String?
+  metadata     Json?
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+/// @nestjs/authentication EmailTokenStore (password reset). id = SHA-256 of the token.
+model EmailToken {
+  id          String   @id
+  purpose     String
+  userId      String   @map("user_id")
+  email       String
+  fingerprint String?
+  createdAt   DateTime @map("created_at") @db.Timestamptz
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
+  @@map("email_tokens")
+}
+
+/// @nestjs/authentication OidcStateStore: Google logins in progress.
+model OidcState {
+  state     String   @id
+  data      Json
+  createdAt DateTime @map("created_at") @db.Timestamptz
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+
+  @@index([expiresAt])
+  @@map("oidc_states")
+}
+
+/// Invite links. id = SHA-256 of the token.
+model Invite {
+  id        String   @id
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  expiresAt DateTime @map("expires_at") @db.Timestamptz
+
+  @@index([userId])
+  @@map("invites")
+}
+
+/// @nestjs/authentication MfaStore.
+model MfaTotp {
+  userId        String  @id @map("user_id")
+  secret        String
+  confirmed     Boolean @default(false)
+  pendingSecret String? @map("pending_secret")
+  lastUsedStep  Int?    @map("last_used_step")
+
+  @@map("mfa_totp")
+}
+
+model MfaRecoveryCode {
+  userId String @map("user_id")
+  hash   String
+
+  @@id([userId, hash])
+  @@map("mfa_recovery_codes")
+}
+
+model MfaFailure {
+  id     BigInt @id @default(autoincrement())
+  userId String @map("user_id")
+  /// Epoch ms, from MfaService's clock.
+  at     BigInt
+
+  @@index([userId, at])
+  @@map("mfa_failures")
+}
+
+/// Append-only, partitioned by month (see the init migration). Kept 12 months.
+model AuditLog {
+  id        BigInt    @default(autoincrement())
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  actorType ActorType @map("actor_type")
+  actorId   String?   @map("actor_id") @db.Uuid
+  action    String
+  entity    String?
+  entityId  String?   @map("entity_id")
+  before    Json?
+  after     Json?
+  ip        String?   @db.Inet
+  userAgent String?   @map("user_agent")
+  requestId String?   @map("request_id")
+  meta      Json?
+
+  @@id([id, createdAt])
+  @@index([entity, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_log")
+}

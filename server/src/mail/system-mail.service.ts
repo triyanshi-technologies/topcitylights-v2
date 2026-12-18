@@ -1,0 +1,32 @@
+import { Injectable } from '@nestjs/common';
+import { html, Mailer } from '@nestjs/mail';
+
+const fmt = (d: Date) => d.toUTCString();
+
+/** Mail the system sends on its own behalf: invites and password resets. */
+@Injectable()
+export class SystemMail {
+  constructor(private readonly mailer: Mailer) {}
+
+  async invite(to: { email: string; name: string }, url: string, expiresAt: Date, invitedBy?: string) {
+    await this.mailer.send({
+      to: { name: to.name, address: to.email },
+      subject: "You're invited to TopCity CRM",
+      text: `Hi ${to.name},\n\n${invitedBy ?? 'An administrator'} invited you to TopCity CRM.\nSet your password here: ${url}\nOr sign in with Google using this email address.\n\nThe link expires ${fmt(expiresAt)}.`,
+      html: html`<p>Hi ${to.name},</p>
+        <p>${invitedBy ?? 'An administrator'} invited you to TopCity CRM.</p>
+        <p><a href="${url}">Set your password</a>, or sign in with Google using this email address.</p>
+        <p>The link expires ${fmt(expiresAt)}.</p>`,
+    });
+  }
+
+  async passwordReset(to: string, url: string, expiresAt: Date) {
+    await this.mailer.send({
+      to,
+      subject: 'Reset your TopCity CRM password',
+      text: `Reset your password here: ${url}\n\nThe link expires ${fmt(expiresAt)}. If you didn't ask for this, ignore this email.`,
+      html: html`<p><a href="${url}">Reset your password</a>.</p>
+        <p>The link expires ${fmt(expiresAt)}. If you didn't ask for this, ignore this email.</p>`,
+    });
+  }
+}
