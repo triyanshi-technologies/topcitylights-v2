@@ -14,7 +14,7 @@ Two parts, built in this order:
 |---|---|
 | Dropdown lists | One generic `lookup_values` table for Type, Source, Grade, Business type and Country. Each value has a name, an optional code, active on/off and a sort order. |
 | Country list | Seeded with the ISO 3166-1 countries (code + English name). Admins can edit it like the other lists. |
-| Company settings | Branding (as in the old product) plus company details: legal name, address, contact, tax number, currency and timezone. Logo is a URL until file storage arrives. |
+| Company settings | CRM name and logo, plus company details: legal name, address, contact and timezone. Logo is a URL until file storage arrives. |
 | Profile | Users edit their own name, phone and avatar URL, and change their password. Email, role and department stay admin-only. |
 | Login history | Every sign-in step is recorded with IP, location and device. The user and admins (`user.manage`) can see it. Kept 12 months. |
 | Location | Looked up from `https://api.country.is` in the background after the record is written, with a 3 s timeout and a 24 h per-IP cache. It never delays or fails a sign-in. |
@@ -100,7 +100,7 @@ Everything is in the Phase 1 envelope and appears in `/docs`. `:list` in a path 
 
 | Route | Access | Notes |
 |---|---|---|
-| `GET /settings/branding` | **public** | crmName, logoUrl, colours, font: for the login page |
+| `GET /settings/branding` | **public** | crmName and logoUrl only: for the login page |
 | `GET /settings` | signed in | all fields |
 | `PATCH /settings` | `settings.manage` | partial; validated as in §2.1 |
 
@@ -209,7 +209,7 @@ Added to Phase 1's 03:00 audit job:
   - 404: unknown, then cached
   - timeout: unknown, not cached
   - disabled: no fetch
-- Settings schema: bad colour, currency, timezone and URL.
+- Settings schema: bad timezone, country code, email and URL; a non-https logo URL.
 - Lookup service: list slug mapping, and an id from another list → 404.
 
 **e2e tests** (real Postgres; `GeoIpService`'s fetch replaced by a fake, so tests make no external calls):
