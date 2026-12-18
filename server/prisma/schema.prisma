@@ -27,6 +27,20 @@ enum ActorType {
   SYSTEM
 }
 
+enum LookupList {
+  TYPE
+  SOURCE
+  GRADE
+  BUSINESS_TYPE
+  COUNTRY
+}
+
+enum LocationStatus {
+  PENDING
+  RESOLVED
+  UNKNOWN
+}
+
 model User {
   id           String      @id @default(uuid()) @db.Uuid
   /// Always trimmed + lowercased by the API.
@@ -35,6 +49,8 @@ model User {
   /// Read only by UsersRepository. Never returned, never audited.
   passwordHash String?     @map("password_hash")
   googleSub    String?     @unique @map("google_sub")
+  phone        String?
+  avatarUrl    String?     @map("avatar_url")
   roleId       String      @map("role_id") @db.Uuid
   role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
   departmentId String?     @map("department_id") @db.Uuid
@@ -44,7 +60,8 @@ model User {
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  invites Invite[]
+  invites     Invite[]
+  loginEvents LoginEvent[]
 
   @@index([roleId])
   @@index([departmentId])
@@ -198,4 +215,81 @@ model AuditLog {
   @@index([actorId, createdAt])
   @@index([action, createdAt])
   @@map("audit_log")
+}
+
+/// Single row (id = 1, CHECK in the migration). Audited.
+model CompanySettings {
+  id          Int      @id @default(1)
+  crmName     String   @default("TopCity Light CRM") @map("crm_name")
+  logoUrl     String?  @map("logo_url")
+  legalName   String?  @map("legal_name")
+  address     String?
+  city        String?
+  state       String?
+  postalCode  String?  @map("postal_code")
+  countryCode String?  @map("country_code")
+  phone       String?
+  email       String?
+  website     String?
+  timezone    String   @default("Asia/Kolkata")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("company_settings")
+}
+
+/// Values of the dropdown lists. Unique per list: lower(name), and code when set (raw indexes in the migration). Audited.
+model LookupValue {
+  id        String     @id @default(uuid()) @db.Uuid
+  list      LookupList
+  name      String
+  code      String?
+  isActive  Boolean    @default(true) @map("is_active")
+  sortOrder Int        @default(0) @map("sort_order")
+  createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([list, sortOrder])
+  @@map("lookup_values")
+}
+
+/// One row per sign-in step. Kept 12 months (LoginHistoryJob).
+model LoginEvent {
+  id             BigInt         @id @default(autoincrement())
+  userId         String         @map("user_id") @db.Uuid
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  at             DateTime       @default(now()) @db.Timestamptz
+  success        Boolean
+  method         String
+  mfaPending     Boolean        @default(false) @map("mfa_pending")
+  failureReason  String?        @map("failure_reason")
+  ip             String?        @db.Inet
+  userAgent      String?        @map("user_agent")
+  browser        String?
+  os             String?
+  deviceType     String         @default("unknown") @map("device_type")
+  locationStatus LocationStatus @default(PENDING) @map("location_status")
+  countryCode    String?        @map("country_code")
+  region         String?
+  city           String?
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([userId, id(sort: Desc)])
+  @@index([at])
+  @@map("login_events")
+}
+
+/// api.country.is answers, reused for 24 h.
+model IpLocation {
+  ip          String         @id @db.Inet
+  status      LocationStatus
+  countryCode String?        @map("country_code")
+  region      String?
+  city        String?
+  fetchedAt   DateTime       @map("fetched_at") @db.Timestamptz
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("ip_locations")
 }
