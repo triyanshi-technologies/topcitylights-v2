@@ -11,6 +11,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ApiResponseInterceptor } from './common/api-response.js';
 import { HttpErrorFilter } from './common/http-error.filter.js';
 import { validateEnv, type Env } from './config/env.js';
+import { CustomersModule } from './customers/customers.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
@@ -92,6 +93,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     SettingsModule,
     AccountModule,
+    CustomersModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },

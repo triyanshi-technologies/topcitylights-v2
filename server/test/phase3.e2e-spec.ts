@@ -140,4 +140,78 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toBe('Lead');
     });
   });
+
+  describe('customer code settings', () => {
+    it('GET shows the format, the next number and a preview; settings.manage only', async () => {
+      const s = (
+        await as(adminCookie).get('/settings/customer-code').expect(200)
+      ).body.data;
+      expect(s).toMatchObject({ prefix: 'CUST-', suffix: '', minDigits: 4 });
+      expect(s.preview).toBe(`CUST-${String(s.nextNumber).padStart(4, '0')}`);
+      expect(
+        errorOf(
+          await as(salesCookie).get('/settings/customer-code').expect(403),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+
+    it('PATCH changes the format and raises the next number, never lowers it; both are logged', async () => {
+      const before = (await as(adminCookie).get('/settings/customer-code')).body
+        .data;
+      const to = before.nextNumber + 1000;
+      const s = (
+        await as(adminCookie)
+          .patch('/settings/customer-code', {
+            prefix: 'TC/',
+            suffix: '-IN',
+            minDigits: 6,
+            nextNumber: to,
+          })
+          .expect(200)
+      ).body.data;
+      expect(s).toEqual({
+        prefix: 'TC/',
+        suffix: '-IN',
+        minDigits: 6,
+        nextNumber: to,
+        preview: `TC/${String(to).padStart(6, '0')}-IN`,
+      });
+      expect(
+        await lastAudit({
+          action: 'settings.customer_code.next_number_changed',
+        }),
+      ).toMatchObject({
+        actorId: adminId,
+        meta: { from: before.nextNumber, to },
+      });
+      expect(
+        await lastAudit({
+          entity: 'number_series',
+          entityId: 'customer',
+          action: 'UPDATE',
+        }),
+      ).toMatchObject({ actorId: adminId });
+      expect(
+        errorOf(
+          await as(adminCookie)
+            .patch('/settings/customer-code', { nextNumber: to - 1 })
+            .expect(400),
+        ),
+      ).toBe('NEXT_NUMBER_TOO_LOW');
+      expect(
+        errorOf(
+          await as(adminCookie)
+            .patch('/settings/customer-code', { prefix: 'BAD PREFIX' })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      await as(adminCookie)
+        .patch('/settings/customer-code', {
+          prefix: 'CUST-',
+          suffix: '',
+          minDigits: 4,
+        })
+        .expect(200);
+    });
+  });
 });
