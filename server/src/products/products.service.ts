@@ -6,7 +6,7 @@ import { decodeCursor, encodeCursor, escapeLike } from '../customers/customer.sc
 import { DriveService } from '../drive/drive.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { extOf, sniffImage } from './product-image.js';
+import { ACCEPTED_LABEL, toWebp, UnsupportedImage } from './product-image.js';
 import {
   productSelect,
   productView,
@@ -77,15 +77,21 @@ export class ProductsService {
     if (p.imageFileId) await this.drive.remove(p.imageFileId);
   }
 
-  /** Upload first, then point the product at it only if nobody changed the image meanwhile. */
+  /** Converted to WebP, uploaded, then the product points at it only if nobody changed the image meanwhile. */
   async setImage(id: string, file: Express.Multer.File | undefined) {
     if (!file?.buffer?.length)
       throw new AppError(400, ErrorCode.VALIDATION_ERROR, 'Attach an image', [{ field: 'file', message: 'Required' }]);
-    const mime = sniffImage(file.buffer);
-    if (!mime) throw new AppError(415, ErrorCode.UNSUPPORTED_MEDIA_TYPE, 'Use a JPEG, PNG or WebP image');
     const p = await this.find(id);
-    const fileId = await this.drive.upload(`${p.sku}-${Date.now()}.${extOf(mime)}`, mime, file.buffer);
-    await this.swapImage(p, fileId, mime);
+    let webp: Buffer;
+    try {
+      webp = await toWebp(file.buffer);
+    } catch (e) {
+      if (e instanceof UnsupportedImage)
+        throw new AppError(415, ErrorCode.UNSUPPORTED_MEDIA_TYPE, `Use a ${ACCEPTED_LABEL} image`);
+      throw e;
+    }
+    const fileId = await this.drive.upload(`${p.sku}-${Date.now()}.webp`, 'image/webp', webp);
+    await this.swapImage(p, fileId, 'image/webp');
     return this.get(id);
   }
 

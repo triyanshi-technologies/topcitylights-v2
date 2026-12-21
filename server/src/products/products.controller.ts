@@ -61,7 +61,7 @@ export class ProductsController {
     return this.products.remove(id);
   }
 
-  @ApiOperation({ summary: 'The image bytes (JPEG, PNG or WebP), streamed from Google Drive.' })
+  @ApiOperation({ summary: 'The image (WebP; older uploads may be JPEG or PNG), streamed from Google Drive.' })
   @Get(':id/image')
   @RawResponse()
   @Can.Anyone()
@@ -69,7 +69,7 @@ export class ProductsController {
     return this.products.image(id);
   }
 
-  /** Guards run before the interceptor: no product.manage, no upload. Over 5 MB is a 413. */
+  /** Guards run before the interceptor: no product.manage, no upload. Over 20 MB is a 413. */
   @Put(':id/image')
   @RequirePermission('product.manage')
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: MAX_IMAGE_BYTES, files: 1 } }))

@@ -1,15 +1,41 @@
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+import sharp from 'sharp';
 
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as const;
-export type ImageMime = keyof typeof EXT;
-export const extOf = (mime: ImageMime) => EXT[mime];
+/** The upload limit (multer). The stored WebP is much smaller: see toWebp(). */
+export const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
+/** Longest side of the stored image. */
+export const MAX_IMAGE_SIDE = 2048;
+/** Decompression-bomb guard: a 20 MB file can still claim billions of pixels. 50 MP covers phone cameras. */
+const MAX_INPUT_PIXELS = 50_000_000;
 
-/** The type from the file's first bytes: the uploader's Content-Type and file name are not trusted. */
-export function sniffImage(b: Buffer): ImageMime | null {
-  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
-  if (b.length >= 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])))
-    return 'image/png';
-  if (b.length >= 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP')
-    return 'image/webp';
-  return null;
+/** What sharp reports for the formats we take. HEIF covers HEIC and AVIF. SVG and RAW are refused. */
+const ACCEPTED = new Set(['jpeg', 'png', 'webp', 'gif', 'tiff', 'heif']);
+export const ACCEPTED_LABEL = 'JPEG, PNG, WebP, GIF, TIFF, HEIC or AVIF';
+
+export class UnsupportedImage extends Error {}
+
+/**
+ * Any accepted image → a WebP: EXIF orientation applied, metadata (GPS included) stripped,
+ * at most MAX_IMAGE_SIDE on the longest side, first frame of an animation. sharp runs on
+ * libuv's thread pool, so this doesn't block the event loop.
+ * The format comes from sharp decoding the bytes, never from the file name or Content-Type.
+ */
+export async function toWebp(input: Buffer): Promise<Buffer> {
+  const opts = { limitInputPixels: MAX_INPUT_PIXELS, failOn: 'error' } as const;
+  let format: string | undefined;
+  try {
+    format = (await sharp(input, opts).metadata()).format;
+  } catch {
+    throw new UnsupportedImage();
+  }
+  if (!format || !ACCEPTED.has(format)) throw new UnsupportedImage();
+  try {
+    return await sharp(input, opts)
+      .rotate()
+      .resize({ width: MAX_IMAGE_SIDE, height: MAX_IMAGE_SIDE, fit: 'inside', withoutEnlargement: true })
+      .webp({ quality: 82 })
+      .toBuffer();
+  } catch {
+    // Declared a known format but doesn't decode (truncated, corrupt, or a HEVC codec this build lacks).
+    throw new UnsupportedImage();
+  }
 }

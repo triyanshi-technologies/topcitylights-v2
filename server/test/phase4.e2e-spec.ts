@@ -1,12 +1,17 @@
 /** Phase 4 e2e: products, customer ↔ products, images in Google Drive. Google is stubbed (DriveClient). */
 import type { INestApplication } from '@nestjs/common';
+import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DriveClient } from '../src/drive/drive.client.js';
 import { as, createUser, errorOf, lastAudit, login, startApp, TEST_DB, WEB } from './harness.js';
 
-const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('png-body')]);
-const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('jpeg-body')]);
+const image = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#e07a28' } });
+const PNG = await image(64, 48).png().toBuffer();
+const JPEG = await image(3000, 1500).jpeg().toBuffer();
+const GIF = await image(32, 32).gif().toBuffer();
+/** What Drive "stores": the bytes download() hands back. */
+const STORED = Buffer.from('webp-bytes-from-drive');
 
 describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
   let app: INestApplication;
@@ -28,7 +33,7 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
     refresh: vi.spyOn(DriveClient.prototype, 'refresh').mockResolvedValue({ accessToken: 'access-2', expiresIn: 3600 }),
     createFolder: vi.spyOn(DriveClient.prototype, 'createFolder').mockResolvedValue('folder-1'),
     upload: vi.spyOn(DriveClient.prototype, 'upload').mockImplementation(async () => `file-${++fileN}`),
-    download: vi.spyOn(DriveClient.prototype, 'download').mockImplementation(async () => new Response(PNG)),
+    download: vi.spyOn(DriveClient.prototype, 'download').mockImplementation(async () => new Response(STORED)),
     remove: vi.spyOn(DriveClient.prototype, 'remove').mockResolvedValue(undefined),
     revoke: vi.spyOn(DriveClient.prototype, 'revoke').mockResolvedValue(undefined),
   };
@@ -183,24 +188,26 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
       id = (await create({ name: 'Downlight', sku: 'DL-1' })).id;
     });
 
-    it('needs product.manage and a real JPEG, PNG or WebP', async () => {
+    it('needs product.manage and a real image in an accepted format', async () => {
       expect(errorOf(await putImage(salesCookie, id, PNG).expect(403))).toBe('FORBIDDEN');
       const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
       expect(errorOf(await putImage(adminCookie, id, svg, 'fake.png').expect(415))).toBe('UNSUPPORTED_MEDIA_TYPE');
-      expect(errorOf(await putImage(adminCookie, id, Buffer.alloc(5 * 1024 * 1024 + 1)).expect(413))).toBe('PAYLOAD_TOO_LARGE');
+      expect(errorOf(await putImage(adminCookie, id, Buffer.alloc(20 * 1024 * 1024 + 1)).expect(413))).toBe('PAYLOAD_TOO_LARGE');
       expect(drive.upload).not.toHaveBeenCalled();
     });
 
     it('uploads to the Drive folder and serves the bytes back through the API', async () => {
       const p = (await putImage(adminCookie, id, PNG).expect(200)).body.data;
       expect(drive.refresh).toHaveBeenCalledWith('refresh-token-1');
-      expect(drive.upload).toHaveBeenCalledWith('access-2', 'folder-1', expect.stringMatching(/^DL-1-\d+\.png$/), 'image/png', PNG);
+      expect(drive.upload).toHaveBeenCalledWith('access-2', 'folder-1', expect.stringMatching(/^DL-1-\d+\.webp$/), 'image/webp', expect.any(Buffer));
+      const sent = await sharp(drive.upload.mock.calls[0]![4]).metadata();
+      expect(sent).toMatchObject({ format: 'webp', width: 64, height: 48 });
       expect(p.imageUrl).toBe(`/products/${id}/image?v=file-1`);
 
       const img = await as(viewerCookie).get(p.imageUrl).buffer(true).expect(200);
-      expect(img.headers['content-type']).toBe('image/png');
+      expect(img.headers['content-type']).toBe('image/webp');
       expect(img.headers['x-content-type-options']).toBe('nosniff');
-      expect(Buffer.from(img.body).equals(PNG)).toBe(true);
+      expect(Buffer.from(img.body).equals(STORED)).toBe(true);
       expect(drive.download).toHaveBeenCalledWith('access-2', 'file-1');
       expect(drive.refresh).toHaveBeenCalledTimes(1); // the access token is cached
     });
@@ -208,10 +215,18 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
     it('replacing removes the old Drive file; clearing removes the current one', async () => {
       const p = (await putImage(adminCookie, id, JPEG, 'x.jpg').expect(200)).body.data;
       expect(p.imageUrl).toBe(`/products/${id}/image?v=file-2`);
+      // A 3000x1500 photo is stored at most 2048px wide.
+      expect(await sharp(drive.upload.mock.calls.at(-1)![4]).metadata()).toMatchObject({ format: 'webp', width: 2048, height: 1024 });
       expect(drive.remove).toHaveBeenLastCalledWith('access-2', 'file-1');
       expect((await as(adminCookie).delete(`/products/${id}/image`).expect(200)).body.data.imageUrl).toBeNull();
       expect(drive.remove).toHaveBeenLastCalledWith('access-2', 'file-2');
       expect(errorOf(await as(adminCookie).get(`/products/${id}/image`).expect(404))).toBe('NOT_FOUND');
+    });
+
+    it('other formats are stored as WebP too', async () => {
+      await putImage(adminCookie, id, GIF, 'logo.gif').expect(200);
+      expect(drive.upload.mock.calls.at(-1)![3]).toBe('image/webp');
+      expect((await sharp(drive.upload.mock.calls.at(-1)![4]).metadata()).format).toBe('webp');
     });
 
     it('a revoked grant asks for a reconnect', async () => {
