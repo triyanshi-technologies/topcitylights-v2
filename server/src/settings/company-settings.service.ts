@@ -50,6 +50,7 @@ export const companySettingsSchema = z.object({
     .nullable()
     .optional(),
   timezone: z.string().refine(isTimeZone, 'Unknown timezone').optional(),
+  recycleRetentionDays: z.number().int().min(1).max(365).optional(),
 });
 
 const omit = { id: true, createdAt: true } as const;
