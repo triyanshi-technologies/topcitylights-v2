@@ -390,4 +390,156 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toBe('FORBIDDEN');
     });
   });
+
+  describe('list, search, count, stars', () => {
+    let listerId: string;
+    let lister: string;
+    let mine: any[];
+
+    beforeAll(async () => {
+      listerId = await createUser('lister@topcity.test', roles.Salesperson!.id);
+      lister = await login('lister@topcity.test', 'user-password');
+      const prospect = await typeId('Prospect');
+      mine = await Promise.all(
+        Array.from({ length: 30 }, (_, i) =>
+          create(lister, {
+            name: `Lst ${String(i + 1).padStart(2, '0')}`,
+            ...(i % 3 === 0 && { typeId: prospect }),
+            ...(i === 6 && { phone: '+91 98765-43210' }),
+          }),
+        ),
+      );
+    });
+
+    it('a salesperson lists only their own customers, in the documented row shape; an admin counts everyone', async () => {
+      const res = await as(lister).get('/customers?limit=100').expect(200);
+      expect(res.body.data).toHaveLength(30);
+      expect(res.body.meta.nextCursor).toBeNull();
+      expect(res.body.data.every((c: any) => c.owner.id === listerId)).toBe(
+        true,
+      );
+      expect(res.body.data[0]).toEqual({
+        id: expect.any(String),
+        code: expect.any(String),
+        name: expect.any(String),
+        type: { id: expect.any(String), name: expect.any(String) },
+        grade: null,
+        countryCode: null,
+        city: null,
+        owner: { id: listerId, name: 'lister' },
+        primaryContact: null,
+        starred: false,
+        status: 'ACTIVE',
+        lastActivityAt: expect.any(String),
+        createdAt: expect.any(String),
+      });
+      expect(
+        (await as(adminCookie).get('/customers/count').expect(200)).body.data
+          .count,
+      ).toBeGreaterThan(30);
+    });
+
+    it.each(['newest', 'name', 'lastActivity'])(
+      'keyset paging by %s: no duplicates, no gaps',
+      async (sort) => {
+        const rows: any[] = [];
+        let cursor: string | null = null;
+        do {
+          const res: { body: any } = await as(lister)
+            .get(
+              `/customers?sort=${sort}&limit=7${cursor ? `&cursor=${cursor}` : ''}`,
+            )
+            .expect(200);
+          rows.push(...res.body.data);
+          cursor = res.body.meta.nextCursor;
+        } while (cursor);
+        expect(new Set(rows.map((r) => r.id)).size).toBe(30);
+        if (sort === 'name')
+          expect(rows.map((r) => r.name)).toEqual(
+            mine.map((c) => c.name).sort(),
+          );
+      },
+    );
+
+    it('search: partial code, phone fragments, digits only; LIKE wildcards are literal', async () => {
+      const ids = async (q: string) =>
+        (
+          await as(lister)
+            .get(`/customers?q=${encodeURIComponent(q)}&limit=100`)
+            .expect(200)
+        ).body.data.map((c: any) => c.id);
+      const target = mine[6];
+      expect(await ids(target.code.slice(2))).toContain(target.id);
+      expect(await ids('98765')).toEqual([target.id]);
+      expect(await ids('9876543210')).toEqual([target.id]);
+      expect(await ids('98765 43210')).toEqual([target.id]);
+      expect(await ids('lst 0')).toHaveLength(9);
+      expect(await ids('%%%')).toEqual([]);
+      expect(await ids('___')).toEqual([]);
+      expect(errorOf(await as(lister).get('/customers?q=ab').expect(400))).toBe(
+        'VALIDATION_ERROR',
+      );
+    });
+
+    it('filters combine with search, and count takes the same filters', async () => {
+      const prospect = await typeId('Prospect');
+      expect(
+        (
+          await as(lister)
+            .get(`/customers?q=lst&typeId=${prospect}&limit=100`)
+            .expect(200)
+        ).body.data,
+      ).toHaveLength(10);
+      expect(
+        (
+          await as(lister)
+            .get(`/customers/count?q=lst&typeId=${prospect}`)
+            .expect(200)
+        ).body.data,
+      ).toEqual({ count: 10 });
+    });
+
+    it('a tampered cursor is a 400', async () => {
+      expect(
+        errorOf(await as(lister).get('/customers?cursor=abc').expect(400)),
+      ).toBe('BAD_REQUEST');
+    });
+
+    it('stars are personal and idempotent; the starred view lists them', async () => {
+      const c = mine[0];
+      for (let i = 0; i < 2; i++)
+        expect(
+          (await as(lister).put(`/customers/${c.id}/star`).expect(200)).body
+            .data,
+        ).toEqual({ starred: true });
+      expect(
+        (
+          await as(lister).get('/customers?view=starred').expect(200)
+        ).body.data.map((r: any) => r.id),
+      ).toEqual([c.id]);
+      expect(
+        (await as(lister).get(`/customers/${c.id}`)).body.data.starred,
+      ).toBe(true);
+      expect(
+        (await as(adminCookie).get(`/customers/${c.id}`)).body.data.starred,
+      ).toBe(false);
+      await as(lister).delete(`/customers/${c.id}/star`).expect(200);
+      expect(
+        (await as(lister).get('/customers?view=starred')).body.data,
+      ).toEqual([]);
+      expect(
+        errorOf(
+          await as(otherCookie).put(`/customers/${c.id}/star`).expect(404),
+        ),
+      ).toBe('CUSTOMER_NOT_FOUND');
+    });
+
+    it('the Recycle Box view needs customer.delete', async () => {
+      expect(
+        errorOf(
+          await as(viewerCookie).get('/customers?view=recycled').expect(403),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+  });
 });

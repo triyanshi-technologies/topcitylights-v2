@@ -162,6 +162,14 @@ export const as = (cookie: string, headers: Headers = {}) => ({
         .set('Origin', WEB),
       headers,
     ).send(body),
+  put: (url: string, body?: object) =>
+    send(
+      request(app.getHttpServer())
+        .put(url)
+        .set('Cookie', cookie)
+        .set('Origin', WEB),
+      headers,
+    ).send(body),
   delete: (url: string, body?: object) =>
     send(
       request(app.getHttpServer())
