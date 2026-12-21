@@ -18,11 +18,21 @@ export const productListSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 export const customerProductSchema = z.object({ note: text(1000) });
+export const customerProductsAddSchema = z.object({
+  productIds: z.array(z.uuid()).min(1, 'Pick at least one product').max(100),
+  note: text(1000),
+});
+export const customerProductsQuerySchema = z.object({
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
 
 export type ProductCreate = z.infer<typeof productCreateSchema>;
 export type ProductUpdate = z.infer<typeof productUpdateSchema>;
 export type ProductListQuery = z.infer<typeof productListSchema>;
 export type CustomerProductInput = z.infer<typeof customerProductSchema>;
+export type CustomerProductsAdd = z.infer<typeof customerProductsAddSchema>;
+export type CustomerProductsQuery = z.infer<typeof customerProductsQuerySchema>;
 
 /** What every product response carries. The Drive file id only appears inside imageUrl, as a cache key. */
 export const productSelect = {

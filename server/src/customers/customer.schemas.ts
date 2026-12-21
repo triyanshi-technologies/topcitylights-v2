@@ -86,6 +86,8 @@ export const customerFilterSchema = z.object({
   businessTypeId: optionalId,
   countryCode: z.string().trim().toUpperCase().length(2).optional(),
   ownerId: optionalId,
+  /** Customers that have this product (customer_products). */
+  productId: optionalId,
   createdFrom: z.coerce.date().optional(),
   createdTo: z.coerce.date().optional(),
 });
@@ -111,6 +113,7 @@ export function filterWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
     countryCode: f.countryCode,
     ownerId: f.ownerId,
     createdAt: { gte: f.createdFrom, lte: f.createdTo },
+    ...(f.productId && { products: { some: { productId: f.productId } } }),
   };
   if (f.q) {
     const q = f.q.toLowerCase();

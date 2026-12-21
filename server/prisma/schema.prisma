@@ -491,11 +491,13 @@ model CustomerProduct {
   note        String?
   createdById String?  @map("created_by") @db.Uuid
   createdBy   User?    @relation("CustomerProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  /// Milliseconds, like JS dates, so keyset cursors match exactly.
+  createdAt   DateTime @default(dbgenerated("date_trunc('milliseconds', now())")) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@id([customerId, productId])
   @@index([productId])
+  @@index([customerId, createdAt, productId])
   @@map("customer_products")
 }
 

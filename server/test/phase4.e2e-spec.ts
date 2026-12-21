@@ -254,6 +254,46 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
       ]);
     });
 
+    it('adds several products at once, skipping the ones already there; all or nothing', async () => {
+      const a = (await create({ name: 'Spot A', sku: 'SPOT-A' })).id;
+      const b = (await create({ name: 'Spot B', sku: 'SPOT-B' })).id;
+      const url = `/customers/${customerId}/products`;
+      expect(errorOf(await as(salesCookie).post(url, { productIds: [] }).expect(400))).toBe('VALIDATION_ERROR');
+      expect(errorOf(await as(salesCookie).post(url, { productIds: [a, oldId] }).expect(400))).toBe('INVALID_REFERENCE');
+      const unknown = '00000000-0000-4000-8000-000000000000';
+      expect(errorOf(await as(salesCookie).post(url, { productIds: [a, unknown] }).expect(404))).toBe('PRODUCT_NOT_FOUND');
+      expect(errorOf(await as(viewerCookie).post(url, { productIds: [a] }).expect(403))).toBe('FORBIDDEN');
+
+      const res = await as(salesCookie).post(url, { productIds: [a, b, lampId, a], note: 'Showroom' }).expect(200);
+      expect(res.body.data).toEqual({ added: 2, skipped: 1 });
+      expect((await as(salesCookie).post(url, { productIds: [a, b] }).expect(200)).body.data).toEqual({ added: 0, skipped: 2 });
+      const events = await timeline();
+      expect(events.slice(0, 2).map((e: any) => e.name).sort()).toEqual(['Spot A', 'Spot B']);
+    });
+
+    it("pages a customer's products, oldest first", async () => {
+      const seen: string[] = [];
+      let cursor: string | null = null;
+      do {
+        const res: any = await as(salesCookie)
+          .get(`/customers/${customerId}/products?limit=1${cursor ? `&cursor=${cursor}` : ''}`)
+          .expect(200);
+        seen.push(...res.body.data.map((l: any) => l.product.sku));
+        cursor = res.body.meta.nextCursor;
+      } while (cursor);
+      expect(seen[0]).toBe('DSK-1');
+      expect(seen.slice(1).sort()).toEqual(['SPOT-A', 'SPOT-B']);
+      expect(errorOf(await as(salesCookie).get(`/customers/${customerId}/products?cursor=bad`).expect(400))).toBe('BAD_REQUEST');
+    });
+
+    it('lists the customers that have a product, within the data scope', async () => {
+      const list = (await as(salesCookie).get(`/customers?productId=${lampId}`).expect(200)).body.data;
+      expect(list.map((c: any) => c.id)).toEqual([customerId]);
+      expect((await as(salesCookie).get(`/customers/count?productId=${lampId}`).expect(200)).body.data).toEqual({ count: 1 });
+      expect((await as(otherCookie).get(`/customers?productId=${lampId}`).expect(200)).body.data).toEqual([]);
+      expect((await as(salesCookie).get(`/customers?productId=${oldId}`).expect(200)).body.data).toEqual([]);
+    });
+
     it('refuses inactive products, unknown products and other people\'s customers', async () => {
       const res = await as(salesCookie).put(`/customers/${customerId}/products/${oldId}`, {}).expect(400);
       expect(errorOf(res)).toBe('INVALID_REFERENCE');
