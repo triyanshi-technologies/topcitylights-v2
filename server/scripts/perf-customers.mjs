@@ -63,14 +63,17 @@ try {
     console.log(`  ${to} customers`);
   }
   console.timeEnd(`seed ${N}`);
-  await q('ANALYZE customers');
-  await q('ANALYZE customer_contacts');
+  // VACUUM, not just ANALYZE: index-only scans need the visibility map, which autovacuum keeps in production.
+  await q('VACUUM ANALYZE customers');
+  await q('VACUUM ANALYZE customer_contacts');
 
   const plans = {
     'newest, scope ALL': `SELECT id FROM customers WHERE status = 'ACTIVE' ORDER BY code_number DESC LIMIT 26`,
     'newest, scope OWN': `SELECT id FROM customers WHERE status = 'ACTIVE' AND owner_id = '${owner}' ORDER BY code_number DESC LIMIT 26`,
-    'name, page 2': `SELECT id FROM customers WHERE status = 'ACTIVE' AND (name_key > 'perf company 5' OR (name_key = 'perf company 5' AND id > '00000000-0000-0000-0000-000000000000')) ORDER BY name_key, id LIMIT 26`,
+    // Page 2+ in the shape SORTS sends: the inclusive bound first, so the index range-scans.
+    'name, page 2': `SELECT id FROM customers WHERE status = 'ACTIVE' AND name_key >= 'perf company 5' AND (name_key > 'perf company 5' OR id > '00000000-0000-0000-0000-000000000000') ORDER BY name_key, id LIMIT 26`,
     lastActivity: `SELECT id FROM customers WHERE status = 'ACTIVE' ORDER BY last_activity_at DESC, id DESC LIMIT 26`,
+    'lastActivity, deep page': `SELECT id FROM customers WHERE status = 'ACTIVE' AND last_activity_at <= now() - interval '3000 minutes' AND (last_activity_at < now() - interval '3000 minutes' OR id < 'ffffffff-ffff-ffff-ffff-ffffffffffff') ORDER BY last_activity_at DESC, id DESC LIMIT 26`,
     'search, rare': `SELECT id FROM customers WHERE status = 'ACTIVE' AND search_text LIKE '%buyer123457@%' ORDER BY code_number DESC LIMIT 26`,
     'search, common': `SELECT id FROM customers WHERE status = 'ACTIVE' AND search_text LIKE '%surat%' ORDER BY code_number DESC LIMIT 26`,
     'search, contact email': `SELECT id FROM customers WHERE status = 'ACTIVE' AND search_text LIKE '%contact.1234@%' ORDER BY code_number DESC LIMIT 26`,
