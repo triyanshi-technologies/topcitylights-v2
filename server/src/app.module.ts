@@ -14,6 +14,7 @@ import { validateEnv, type Env } from './config/env.js';
 import { CustomersModule } from './customers/customers.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
+import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -94,6 +95,7 @@ import { UsersModule } from './users/users.module.js';
     SettingsModule,
     AccountModule,
     CustomersModule,
+    ProductsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },
