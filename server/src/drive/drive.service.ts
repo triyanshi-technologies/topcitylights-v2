@@ -1,0 +1,145 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { AppError, ErrorCode } from '../common/errors.js';
+import type { Env } from '../config/env.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { DriveClient, DriveGrantRevoked } from './drive.client.js';
+import { seal, signState, unseal, verifyState } from './drive-crypto.js';
+
+const SCOPES = 'openid email https://www.googleapis.com/auth/drive.file';
+const FOLDER = 'TopCity CRM Products';
+
+const notConnected = (message = 'Google Drive is not connected. An admin can connect it in Settings.') =>
+  new AppError(409, ErrorCode.DRIVE_NOT_CONNECTED, message);
+
+/**
+ * The company's one Google Drive (spec: docs/specs/2026-12-21-phase-4-products-design.md).
+ * Without GOOGLE_CLIENT_ID every method answers 404, like Google sign-in.
+ */
+@Injectable()
+export class DriveService {
+  private readonly logger = new Logger(DriveService.name);
+  private readonly key: string;
+  /** ponytail: per-instance cache; each API instance refreshes its own token, which Google allows. */
+  private cached?: { secret: string; token: string; until: number };
+
+  constructor(
+    private readonly config: ConfigService<Env, true>,
+    private readonly prisma: PrismaService,
+    private readonly client: DriveClient,
+  ) {
+    this.key = config.get('ENCRYPTION_KEY', { infer: true });
+  }
+
+  private get redirectUri() {
+    return `${this.config.get('APP_URL', { infer: true })}/settings/drive/callback`;
+  }
+
+  private ensureEnabled() {
+    if (!this.config.get('GOOGLE_CLIENT_ID', { infer: true }))
+      throw new AppError(404, ErrorCode.NOT_FOUND, 'Google is not configured on this server');
+  }
+
+  async status() {
+    this.ensureEnabled();
+    const row = await this.prisma.base.driveConnection.findUnique({
+      where: { id: 1 },
+      select: { email: true, createdAt: true, connectedBy: { select: { id: true, name: true } } },
+    });
+    return row
+      ? { connected: true, email: row.email, connectedAt: row.createdAt, connectedBy: row.connectedBy }
+      : { connected: false };
+  }
+
+  /** Google's consent page. `prompt=consent` makes Google return a refresh token every time. */
+  connectUrl(userId: string) {
+    this.ensureEnabled();
+    const q = new URLSearchParams({
+      client_id: this.config.get('GOOGLE_CLIENT_ID', { infer: true })!,
+      redirect_uri: this.redirectUri,
+      response_type: 'code',
+      scope: SCOPES,
+      access_type: 'offline',
+      prompt: 'consent',
+      include_granted_scopes: 'false',
+      state: signState(this.key, userId),
+    });
+    return { url: `https://accounts.google.com/o/oauth2/v2/auth?${q}` };
+  }
+
+  /** The OAuth callback. Returns where to send the browser; never throws past the state check. */
+  async connect(userId: string, q: { code?: string; state?: string; error?: string }): Promise<string> {
+    this.ensureEnabled();
+    const back = (result: string) => `${this.config.get('WEB_ORIGIN', { infer: true })}/settings/drive?${result}`;
+    if (!q.state || !verifyState(this.key, q.state, userId)) return back('error=state');
+    if (q.error || !q.code) return back('error=denied');
+    try {
+      const t = await this.client.exchangeCode(q.code, this.redirectUri);
+      if (!t.refreshToken || !t.email) return back('error=drive');
+      const folderId = await this.client.createFolder(t.accessToken, FOLDER);
+      const data = { email: t.email, secret: seal(this.key, t.refreshToken), folderId, connectedById: userId };
+      await this.prisma.db.driveConnection.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+      this.cached = undefined;
+      return back('connected=1');
+    } catch (e) {
+      this.logger.error(`Drive connect failed: ${String(e)}`);
+      return back('error=drive');
+    }
+  }
+
+  /** Files stay in Drive: connecting the same account again makes them reachable. */
+  async disconnect() {
+    this.ensureEnabled();
+    const row = await this.prisma.base.driveConnection.findUnique({ where: { id: 1 } });
+    if (!row) return { connected: false };
+    await this.prisma.db.driveConnection.delete({ where: { id: 1 } });
+    this.cached = undefined;
+    try {
+      await this.client.revoke(unseal(this.key, row.secret));
+    } catch (e) {
+      this.logger.warn(`Drive revoke failed (the grant stays in the Google account): ${String(e)}`);
+    }
+    return { connected: false };
+  }
+
+  async upload(name: string, mime: string, data: Buffer): Promise<string> {
+    const { token, folderId } = await this.access();
+    return this.client.upload(token, folderId, name, mime, data);
+  }
+
+  async download(fileId: string): Promise<Response> {
+    const { token } = await this.access();
+    return this.client.download(token, fileId);
+  }
+
+  /** Best effort: a file left behind costs Drive space, not correctness. */
+  async remove(fileId: string): Promise<void> {
+    try {
+      const { token } = await this.access();
+      await this.client.remove(token, fileId);
+    } catch (e) {
+      this.logger.warn(`Drive file ${fileId} not deleted: ${String(e)}`);
+    }
+  }
+
+  /** A valid access token for the connected account, refreshed a minute before it expires. */
+  private async access(): Promise<{ token: string; folderId: string }> {
+    this.ensureEnabled();
+    const row = await this.prisma.base.driveConnection.findUnique({
+      where: { id: 1 },
+      select: { secret: true, folderId: true },
+    });
+    if (!row) throw notConnected();
+    const c = this.cached;
+    if (c && c.secret === row.secret && c.until > Date.now()) return { token: c.token, folderId: row.folderId };
+    try {
+      const t = await this.client.refresh(unseal(this.key, row.secret));
+      this.cached = { secret: row.secret, token: t.accessToken, until: Date.now() + (t.expiresIn - 60) * 1000 };
+      return { token: t.accessToken, folderId: row.folderId };
+    } catch (e) {
+      if (e instanceof DriveGrantRevoked)
+        throw notConnected('Google Drive access was revoked. An admin must connect it again in Settings.');
+      throw e;
+    }
+  }
+}

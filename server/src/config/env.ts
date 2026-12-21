@@ -14,6 +14,10 @@ const envSchema = z
     WEB_ORIGIN: z.url(),
     /** AES-256-GCM key material for TOTP secrets: a random string of at least 32 characters. */
     ENCRYPTION_KEY: z.string().min(32, 'ENCRYPTION_KEY must be at least 32 characters'),
+    /**
+     * Google sign-in and the product-image Drive. Authorised redirect URIs on the OAuth client:
+     * {APP_URL}/auth/oidc/google/callback and {APP_URL}/settings/drive/callback.
+     */
     GOOGLE_CLIENT_ID: optional,
     GOOGLE_CLIENT_SECRET: optional,
     /** Resend API key (re_...). Unset: mail is written to the log instead (dev). */
