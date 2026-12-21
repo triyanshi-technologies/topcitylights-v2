@@ -456,7 +456,9 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         expect(new Set(rows.map((r) => r.id)).size).toBe(30);
         if (sort === 'name')
           expect(rows.map((r) => r.name)).toEqual(
-            mine.map((c) => c.name).sort(),
+            mine
+              .map((c) => c.name)
+              .sort((x: string, y: string) => (x < y ? -1 : 1)),
           );
       },
     );
@@ -573,7 +575,7 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         as(salesCookie).post(`/customers/${c.id}/claim`),
         as(otherCookie).post(`/customers/${c.id}/claim`),
       ]);
-      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);
       expect(errorOf(a.status === 409 ? a : b)).toBe('ALREADY_CLAIMED');
       expect((a.status === 200 ? a : b).body.data).toMatchObject({
         status: 'ACTIVE',
