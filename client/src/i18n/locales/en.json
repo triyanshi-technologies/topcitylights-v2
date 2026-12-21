@@ -1,0 +1,84 @@
+{
+  "app": {
+    "name": "TopCity CRM"
+  },
+  "nav": {
+    "label": "Menu",
+    "dashboard": "Dashboard"
+  },
+  "common": {
+    "home": "Home",
+    "goBack": "Go back",
+    "tryAgain": "Try again",
+    "language": "Language",
+    "theme": "Theme",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "themeSystem": "System",
+    "toggleSidebar": "Toggle sidebar"
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "welcome": "Welcome to {{name}}."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Page not found",
+    "description": "The page you're looking for doesn't exist or has been moved."
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "description": "An unexpected error occurred. Try again, or go back to the home page.",
+    "reference": "Reference: {{id}}"
+  },
+  "errors": {
+    "UNKNOWN": "Something went wrong. Please try again.",
+    "NETWORK_ERROR": "Can't reach the server. Check your connection and try again.",
+    "BAD_REQUEST": "The request is invalid.",
+    "VALIDATION_ERROR": "Some fields are invalid. Check them and try again.",
+    "UNAUTHENTICATED": "Your session has expired. Please sign in again.",
+    "FORBIDDEN": "You don't have permission to do this.",
+    "NOT_FOUND": "The item you're looking for was not found.",
+    "CONFLICT": "This conflicts with a recent change. Refresh and try again.",
+    "ALREADY_EXISTS": "This already exists.",
+    "IN_USE": "This is in use and can't be removed.",
+    "RATE_LIMITED": "Too many attempts. Please wait a moment and try again.",
+    "INTERNAL_ERROR": "Something went wrong on the server. Please try again.",
+    "MISSING_CREDENTIALS": "Enter your email and password.",
+    "MFA_REQUIRED": "Enter your two-factor verification code.",
+    "EMAIL_UNVERIFIED": "Your email address isn't verified yet.",
+    "INVALID_CREDENTIALS": "Incorrect email or password.",
+    "INVALID_TOKEN": "This link is invalid or has expired.",
+    "INVALID_MFA_CODE": "The verification code is incorrect.",
+    "MFA_ALREADY_ENABLED": "Two-factor authentication is already turned on.",
+    "ROLE_NOT_FOUND": "Role not found.",
+    "ROLE_LOCKED": "Built-in roles can't be changed.",
+    "ROLE_IN_USE": "This role is assigned to users and can't be deleted.",
+    "UNKNOWN_PERMISSION": "One of the permissions is unknown.",
+    "LAST_ADMIN": "There must always be at least one active admin.",
+    "USER_NOT_FOUND": "User not found.",
+    "CANNOT_DISABLE_SELF": "You can't disable your own account.",
+    "INVITE_ALREADY_ACCEPTED": "This invitation has already been accepted.",
+    "INVALID_REFERENCE": "A selected item no longer exists.",
+    "DEPARTMENT_NOT_FOUND": "Department not found.",
+    "INVALID_PARENT": "A department can't be moved under itself or one of its sub-departments.",
+    "DEPARTMENT_IN_USE": "This department is in use and can't be deleted.",
+    "INVALID_CURRENT_PASSWORD": "Your current password is incorrect.",
+    "PASSWORD_NOT_SET": "This account doesn't have a password yet.",
+    "SESSION_NOT_FOUND": "This session no longer exists.",
+    "LOOKUP_NOT_FOUND": "Option not found.",
+    "CUSTOMER_NOT_FOUND": "Customer not found.",
+    "CONTACT_NOT_FOUND": "Contact not found.",
+    "NOTE_NOT_FOUND": "Note not found.",
+    "ALREADY_CLAIMED": "Someone else has already claimed this customer.",
+    "INVALID_STATUS": "This action isn't available for the customer's current status.",
+    "NEXT_NUMBER_TOO_LOW": "The next number must be higher than the last number used.",
+    "IMPORT_INVALID": "The file has errors. Fix them and import again.",
+    "PAYLOAD_TOO_LARGE": "The file is too large.",
+    "PRODUCT_NOT_FOUND": "Product not found.",
+    "PRODUCT_IN_USE": "Customers have this product, so it can't be deleted.",
+    "UNSUPPORTED_MEDIA_TYPE": "This file type isn't supported.",
+    "DRIVE_NOT_CONNECTED": "Google Drive isn't connected. Ask an admin to connect it in Settings.",
+    "DRIVE_ERROR": "Google Drive returned an error. Please try again."
+  }
+}
