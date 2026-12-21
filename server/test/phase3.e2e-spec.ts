@@ -214,4 +214,180 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         .expect(200);
     });
   });
+
+  describe('customers: create, read, edit', () => {
+    it('only a name is needed: next code, type Lead, owner = creator, CREATED on the timeline, INSERT in the event log', async () => {
+      const { preview } = (await as(adminCookie).get('/settings/customer-code'))
+        .body.data;
+      const c = await create(salesCookie, { name: '  Acme Lighting  ' });
+      expect(c).toMatchObject({
+        code: preview,
+        name: 'Acme Lighting',
+        status: 'ACTIVE',
+        type: { name: 'Lead' },
+        owner: { id: salesId },
+        createdBy: { id: salesId },
+        contacts: [],
+        starred: false,
+      });
+      for (const internal of [
+        'codeNumber',
+        'nameKey',
+        'searchText',
+        'contactsText',
+      ])
+        expect(c).not.toHaveProperty(internal);
+      expect(
+        await prisma.base.customerEvent.findMany({
+          where: { customerId: c.id },
+        }),
+      ).toMatchObject([{ kind: 'CREATED', actorId: salesId }]);
+      expect(
+        await lastAudit({
+          entity: 'customers',
+          entityId: c.id,
+          action: 'INSERT',
+        }),
+      ).toMatchObject({ actorId: salesId });
+    });
+
+    it('20 parallel creates get 20 different codes', async () => {
+      const made = await Promise.all(
+        Array.from({ length: 20 }, (_, i) =>
+          create(salesCookie, { name: `Parallel ${i}` }),
+        ),
+      );
+      expect(new Set(made.map((c) => c.code)).size).toBe(20);
+    });
+
+    it('a format change applies to new customers only; the number grows past minDigits', async () => {
+      const first = await create(salesCookie, { name: 'Before Format' });
+      const { nextNumber } = (
+        await as(adminCookie).get('/settings/customer-code')
+      ).body.data;
+      const to = nextNumber + 100_000;
+      await as(adminCookie)
+        .patch('/settings/customer-code', {
+          prefix: 'TY',
+          minDigits: 4,
+          nextNumber: to,
+        })
+        .expect(200);
+      expect((await create(salesCookie, { name: 'After Format' })).code).toBe(
+        `TY${to}`,
+      );
+      expect(
+        (await as(salesCookie).get(`/customers/${first.id}`).expect(200)).body
+          .data.code,
+      ).toBe(first.code);
+      await as(adminCookie)
+        .patch('/settings/customer-code', { prefix: 'CUST-' })
+        .expect(200);
+    });
+
+    it('validates fields and dropdown references', async () => {
+      expect(
+        errorOf(
+          await as(salesCookie).post('/customers', { name: ' ' }).expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      expect(
+        errorOf(
+          await as(salesCookie)
+            .post('/customers', { name: 'X', countryCode: 'XX' })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      const source = await prisma.base.lookupValue.findFirst({
+        where: { list: 'SOURCE' },
+      });
+      const res = await as(salesCookie)
+        .post('/customers', { name: 'X', typeId: source.id })
+        .expect(400);
+      expect(errorOf(res)).toBe('INVALID_REFERENCE');
+      expect(res.body.details).toEqual([
+        { field: 'typeId', message: expect.any(String) },
+      ]);
+      expect(
+        errorOf(
+          await as(viewerCookie).post('/customers', { name: 'X' }).expect(403),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+
+    it('an owner other than the creator must be an active user', async () => {
+      expect(
+        (await create(adminCookie, { name: 'For Sales', ownerId: salesId }))
+          .owner.id,
+      ).toBe(salesId);
+      const nobody = '00000000-0000-4000-8000-000000000000';
+      expect(
+        errorOf(
+          await as(adminCookie)
+            .post('/customers', { name: 'X', ownerId: nobody })
+            .expect(400),
+        ),
+      ).toBe('INVALID_REFERENCE');
+    });
+
+    it("another salesperson's customer is a 404, not a 403; an admin sees it", async () => {
+      const c = await create(salesCookie, { name: 'Private Co' });
+      expect(
+        errorOf(await as(otherCookie).get(`/customers/${c.id}`).expect(404)),
+      ).toBe('CUSTOMER_NOT_FOUND');
+      expect(
+        errorOf(
+          await as(otherCookie)
+            .patch(`/customers/${c.id}`, { city: 'Pune' })
+            .expect(404),
+        ),
+      ).toBe('CUSTOMER_NOT_FOUND');
+      await as(adminCookie).get(`/customers/${c.id}`).expect(200);
+    });
+
+    it('edits put the changed fields on the timeline, bank account masked; the event log keeps the full value', async () => {
+      const c = await create(salesCookie, {
+        name: 'Edit Co',
+        city: 'Surat',
+        bankAccount: '001122334455',
+      });
+      const res = await as(salesCookie)
+        .patch(`/customers/${c.id}`, {
+          name: 'Edit Co',
+          city: 'Pune',
+          bankAccount: '998877665544',
+        })
+        .expect(200);
+      expect(res.body.data).toMatchObject({
+        city: 'Pune',
+        bankAccount: '998877665544',
+      });
+      const updated = await prisma.base.customerEvent.findFirst({
+        where: { customerId: c.id, kind: 'UPDATED' },
+      });
+      expect(updated.meta).toEqual({
+        changes: [
+          { field: 'city', from: 'Surat', to: 'Pune' },
+          { field: 'bankAccount', from: '••••4455', to: '••••5544' },
+        ],
+      });
+      expect(
+        await lastAudit({
+          entity: 'customers',
+          entityId: c.id,
+          action: 'UPDATE',
+        }),
+      ).toMatchObject({
+        actorId: salesId,
+        after: { city: 'Pune', bank_account: '998877665544' },
+      });
+      expect(
+        errorOf(
+          await as(viewerCookie)
+            .patch(`/customers/${c.id}`, { city: 'X' })
+            .expect(403),
+        ),
+      ).toBe('FORBIDDEN');
+    });
+  });
 });

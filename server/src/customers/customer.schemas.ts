@@ -1,0 +1,190 @@
+import { z } from 'zod';
+import type { Prisma } from '../generated/prisma/client.js';
+import { ISO_COUNTRY_CODES } from '../settings/lookup-lists.js';
+
+export const idParam = z.uuid();
+
+/** Optional free text: trimmed; '' clears it (null). */
+export const text = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((s) => s || null)
+    .nullable()
+    .optional();
+
+/** The profile's phone rule. */
+export const phone = z
+  .string()
+  .trim()
+  .regex(/^(\+?[\d\s()-]{3,30})?$/, 'Use digits, spaces, +, - and ()')
+  .transform((s) => s || null)
+  .nullable()
+  .optional();
+
+/** Lower-cased; '' clears it. */
+export const email = z
+  .string()
+  .trim()
+  .max(254)
+  .transform((s) => s.toLowerCase() || null)
+  .pipe(z.email().nullable())
+  .nullable()
+  .optional();
+
+const lookupId = z.uuid().nullable().optional();
+const country = z
+  .string()
+  .trim()
+  .transform((s) => s.toUpperCase() || null)
+  .refine(
+    (c) => c === null || ISO_COUNTRY_CODES.includes(c),
+    'Unknown country code',
+  )
+  .nullable()
+  .optional();
+
+/** Every editable field of a customer, in timeline order. Only the name is required. */
+export const customerFields = {
+  name: z.string().trim().min(1, 'Required').max(200),
+  typeId: lookupId,
+  sourceId: lookupId,
+  gradeId: lookupId,
+  businessTypeId: lookupId,
+  countryCode: country,
+  email,
+  phone,
+  fax: phone,
+  website: text(255),
+  address: text(500),
+  city: text(100),
+  state: text(100),
+  postalCode: text(20),
+  bankName: text(100),
+  bankAccount: text(50),
+  notes: text(5000),
+};
+export type CustomerField = keyof typeof customerFields;
+
+export const customerCreateSchema = z.object({
+  ...customerFields,
+  ownerId: z.uuid().optional(),
+});
+export const customerUpdateSchema = z.object(customerFields).partial();
+export type CustomerCreate = z.infer<typeof customerCreateSchema>;
+export type CustomerUpdate = z.infer<typeof customerUpdateSchema>;
+
+const optionalId = z.uuid().optional();
+export const customerFilterSchema = z.object({
+  view: z.enum(['active', 'pool', 'recycled', 'starred']).default('active'),
+  /** 3+ characters: the shortest string a trigram index can use. */
+  q: z.string().trim().min(3).max(100).optional(),
+  typeId: optionalId,
+  sourceId: optionalId,
+  gradeId: optionalId,
+  businessTypeId: optionalId,
+  countryCode: z.string().trim().toUpperCase().length(2).optional(),
+  ownerId: optionalId,
+  createdFrom: z.coerce.date().optional(),
+  createdTo: z.coerce.date().optional(),
+});
+export const customerListSchema = customerFilterSchema.extend({
+  sort: z.enum(['newest', 'name', 'lastActivity']).default('newest'),
+  cursor: z.string().max(500).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type CustomerFilter = z.infer<typeof customerFilterSchema>;
+export type CustomerListQuery = z.infer<typeof customerListSchema>;
+export type CustomerView = CustomerFilter['view'];
+
+/** Prisma's `contains` hands % and _ to LIKE as wildcards: escape them, and the escape character. */
+export const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
+
+/** Filters and search. The view and the data scope come from customer-access.ts. */
+export function filterWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
+  const where: Prisma.CustomerWhereInput = {
+    typeId: f.typeId,
+    sourceId: f.sourceId,
+    gradeId: f.gradeId,
+    businessTypeId: f.businessTypeId,
+    countryCode: f.countryCode,
+    ownerId: f.ownerId,
+    createdAt: { gte: f.createdFrom, lte: f.createdTo },
+  };
+  if (f.q) {
+    const q = f.q.toLowerCase();
+    const digits = q.replace(/\D/g, '');
+    // "98765 43210" also finds "+91-98765-43210" through the digits-only copy in search_text.
+    const phoneLike =
+      /^[\d\s()+.-]+$/.test(q) && digits.length >= 3 && digits !== q;
+    where.OR = [
+      { searchText: { contains: escapeLike(q) } },
+      ...(phoneLike ? [{ searchText: { contains: digits } }] : []),
+    ];
+  }
+  return where;
+}
+
+interface CursorRow {
+  id: string;
+  codeNumber: bigint;
+  nameKey: string | null;
+  lastActivityAt: Date;
+}
+interface Sort {
+  orderBy: Prisma.CustomerOrderByWithRelationInput[];
+  value(row: CursorRow): string;
+  /** The rows after the cursor; null when the value is not one this sort produces. */
+  after(value: string, id: string): Prisma.CustomerWhereInput | null;
+}
+
+/** Each sort has its own index (migration), so every page is an index range scan. */
+export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
+  newest: {
+    orderBy: [{ codeNumber: 'desc' }],
+    value: (r) => r.codeNumber.toString(),
+    after: (v) =>
+      /^\d{1,19}$/.test(v) ? { codeNumber: { lt: BigInt(v) } } : null,
+  },
+  name: {
+    orderBy: [{ nameKey: 'asc' }, { id: 'asc' }],
+    value: (r) => r.nameKey ?? '',
+    after: (v, id) => ({
+      OR: [{ nameKey: { gt: v } }, { nameKey: v, id: { gt: id } }],
+    }),
+  },
+  lastActivity: {
+    orderBy: [{ lastActivityAt: 'desc' }, { id: 'desc' }],
+    value: (r) => r.lastActivityAt.toISOString(),
+    after: (v, id) => {
+      const at = new Date(v);
+      return Number.isNaN(at.getTime())
+        ? null
+        : {
+            OR: [
+              { lastActivityAt: { lt: at } },
+              { lastActivityAt: at, id: { lt: id } },
+            ],
+          };
+    },
+  },
+};
+
+/** Opaque to clients: base64url of [sort value, id]. */
+export const encodeCursor = (value: string, id: string) =>
+  Buffer.from(JSON.stringify([value, id])).toString('base64url');
+
+export function decodeCursor(cursor: string): [string, string] | null {
+  try {
+    const v: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString());
+    return Array.isArray(v) &&
+      v.length === 2 &&
+      typeof v[0] === 'string' &&
+      idParam.safeParse(v[1]).success
+      ? [v[0], v[1] as string]
+      : null;
+  } catch {
+    return null;
+  }
+}
