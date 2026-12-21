@@ -89,6 +89,10 @@ model User {
   customerEvents   CustomerEvent[] @relation("CustomerEventActor")
   customerStars    CustomerStar[]
 
+  createdProducts  Product[]         @relation("ProductCreator")
+  customerProducts CustomerProduct[] @relation("CustomerProductCreator")
+  driveConnections DriveConnection[]
+
   @@index([roleId])
   @@index([departmentId])
   @@map("users")
@@ -391,6 +395,7 @@ model Customer {
   contacts CustomerContact[]
   stars    CustomerStar[]
   events   CustomerEvent[]
+  products CustomerProduct[]
 
   @@index([status, codeNumber])
   @@index([status, lastActivityAt(sort: Desc), id(sort: Desc)])
@@ -453,4 +458,58 @@ model CustomerEvent {
 
   @@index([customerId, id(sort: Desc)])
   @@map("customer_events")
+}
+
+/// The catalog. Audited. `lower(sku)` is unique (raw index in the migration).
+model Product {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  sku         String
+  description String?
+  isActive    Boolean  @default(true) @map("is_active")
+  /// Google Drive file id of the one image (DriveService). null = no image.
+  imageFileId String?  @map("image_file_id")
+  /// Sniffed from the bytes on upload; sent back when the image is served.
+  imageMime   String?  @map("image_mime")
+  createdById String?  @map("created_by") @db.Uuid
+  createdBy   User?    @relation("ProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  customers CustomerProduct[]
+
+  @@index([name, id])
+  @@map("products")
+}
+
+/// Which products a customer buys or wants. Audited. A linked product can't be deleted (Restrict).
+model CustomerProduct {
+  customerId  String   @map("customer_id") @db.Uuid
+  customer    Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId   String   @map("product_id") @db.Uuid
+  product     Product  @relation(fields: [productId], references: [id], onDelete: Restrict)
+  note        String?
+  createdById String?  @map("created_by") @db.Uuid
+  createdBy   User?    @relation("CustomerProductCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([customerId, productId])
+  @@index([productId])
+  @@map("customer_products")
+}
+
+/// The one Google account product images are stored in. Single row (id = 1, CHECK in the migration). Audited.
+model DriveConnection {
+  id            Int      @id @default(1)
+  email         String
+  /// The refresh token, AES-256-GCM (drive-crypto.ts). Named "secret" so audit_row() redacts it.
+  secret        String
+  folderId      String   @map("folder_id")
+  connectedById String?  @map("connected_by") @db.Uuid
+  connectedBy   User?    @relation(fields: [connectedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("drive_connection")
 }
