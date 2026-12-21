@@ -778,4 +778,197 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toMatchObject({ actorType: 'SYSTEM' });
     });
   });
+
+  describe('contacts and timeline', () => {
+    let c: any;
+    beforeAll(async () => {
+      c = await create(salesCookie, { name: 'Contacts Co' });
+    });
+    const contacts = async () =>
+      (await as(salesCookie).get(`/customers/${c.id}/contacts`).expect(200))
+        .body.data;
+    const add = async (body: object) =>
+      (
+        await as(salesCookie)
+          .post(`/customers/${c.id}/contacts`, body)
+          .expect(201)
+      ).body.data;
+    const shape = async () =>
+      (await contacts()).map((x: any) => [x.name, x.isPrimary]);
+
+    it('the first contact is primary; choosing another moves it; deleting the primary promotes the oldest', async () => {
+      const asha = await add({ name: 'Asha', email: 'Asha@Contacts.test' });
+      expect(asha).toMatchObject({
+        isPrimary: true,
+        email: 'asha@contacts.test',
+      });
+      const ravi = await add({ name: 'Ravi', phone: '+91 90000 00001' });
+      expect(ravi.isPrimary).toBe(false);
+      await add({ name: 'Meera', isPrimary: true });
+      expect(await shape()).toEqual([
+        ['Meera', true],
+        ['Asha', false],
+        ['Ravi', false],
+      ]);
+      await as(salesCookie)
+        .patch(`/customers/${c.id}/contacts/${ravi.id}`, {
+          isPrimary: true,
+          title: 'Buyer',
+        })
+        .expect(200);
+      expect((await contacts())[0]).toMatchObject({
+        name: 'Ravi',
+        title: 'Buyer',
+        isPrimary: true,
+      });
+      await as(salesCookie)
+        .delete(`/customers/${c.id}/contacts/${ravi.id}`)
+        .expect(200);
+      expect(await shape()).toEqual([
+        ['Asha', true],
+        ['Meera', false],
+      ]);
+
+      const row = (
+        await as(salesCookie).get('/customers?q=contacts co').expect(200)
+      ).body.data.find((r: any) => r.id === c.id);
+      expect(row.primaryContact).toEqual({ name: 'Asha' });
+      expect(
+        errorOf(
+          await as(salesCookie)
+            .post(`/customers/${c.id}/contacts`, { name: 'Bad', email: 'nope' })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      expect(
+        errorOf(
+          await as(salesCookie)
+            .patch(`/customers/${c.id}/contacts/${asha.id}`, {
+              isPrimary: false,
+            })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      expect(
+        errorOf(
+          await as(otherCookie).get(`/customers/${c.id}/contacts`).expect(404),
+        ),
+      ).toBe('CUSTOMER_NOT_FOUND');
+      const contactEvents = await prisma.base.customerEvent.findMany({
+        where: { customerId: c.id, kind: 'UPDATED' },
+        orderBy: { id: 'asc' },
+      });
+      expect(contactEvents[0].meta).toEqual({
+        contact: { action: 'added', name: 'Asha' },
+      });
+      expect(contactEvents.at(-1).meta).toEqual({
+        contact: { action: 'removed', name: 'Ravi' },
+      });
+    });
+
+    it('search finds a customer by a contact name or email', async () => {
+      const ids = async (q: string) =>
+        (
+          await as(salesCookie)
+            .get(`/customers?q=${encodeURIComponent(q)}`)
+            .expect(200)
+        ).body.data.map((r: any) => r.id);
+      expect(await ids('asha@contacts')).toEqual([c.id]);
+      expect(await ids('meera')).toContain(c.id);
+    });
+
+    it('notes: added with customer.update; only the author edits or deletes; system events are not notes', async () => {
+      const before = (await as(salesCookie).get(`/customers/${c.id}`)).body.data
+        .lastActivityAt;
+      const note = (
+        await as(salesCookie)
+          .post(`/customers/${c.id}/notes`, {
+            kind: 'CALL',
+            body: 'Asked for a quote',
+          })
+          .expect(201)
+      ).body.data;
+      expect(note).toMatchObject({
+        id: expect.any(String),
+        kind: 'CALL',
+        body: 'Asked for a quote',
+        actor: { id: salesId },
+      });
+      expect(
+        (await as(salesCookie).get(`/customers/${c.id}`)).body.data
+          .lastActivityAt > before,
+      ).toBe(true);
+      expect(
+        errorOf(
+          await as(adminCookie)
+            .patch(`/customers/${c.id}/notes/${note.id}`, { body: 'x' })
+            .expect(403),
+        ),
+      ).toBe('FORBIDDEN');
+      expect(
+        (
+          await as(salesCookie)
+            .patch(`/customers/${c.id}/notes/${note.id}`, {
+              body: 'Sent the quote',
+            })
+            .expect(200)
+        ).body.data.body,
+      ).toBe('Sent the quote');
+      const created = await prisma.base.customerEvent.findFirst({
+        where: { customerId: c.id, kind: 'CREATED' },
+      });
+      expect(
+        errorOf(
+          await as(salesCookie)
+            .patch(`/customers/${c.id}/notes/${created.id}`, { body: 'x' })
+            .expect(404),
+        ),
+      ).toBe('NOTE_NOT_FOUND');
+      const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+      expect(
+        errorOf(
+          await as(salesCookie)
+            .post(`/customers/${c.id}/notes`, {
+              kind: 'NOTE',
+              body: 'x',
+              at: tomorrow,
+            })
+            .expect(400),
+        ),
+      ).toBe('VALIDATION_ERROR');
+      await as(salesCookie)
+        .delete(`/customers/${c.id}/notes/${note.id}`)
+        .expect(200);
+      expect(
+        await prisma.base.customerEvent.findUnique({
+          where: { id: BigInt(note.id) },
+        }),
+      ).toBeNull();
+    });
+
+    it('the timeline pages newest first', async () => {
+      for (const body of ['one', 'two', 'three'])
+        await as(salesCookie)
+          .post(`/customers/${c.id}/notes`, { kind: 'NOTE', body })
+          .expect(201);
+      const all: any[] = [];
+      let cursor: string | null = null;
+      do {
+        const res: { body: any } = await as(salesCookie)
+          .get(
+            `/customers/${c.id}/events?limit=2${cursor ? `&cursor=${cursor}` : ''}`,
+          )
+          .expect(200);
+        all.push(...res.body.data);
+        cursor = res.body.meta.nextCursor;
+      } while (cursor);
+      expect(all.slice(0, 3).map((e) => e.body)).toEqual([
+        'three',
+        'two',
+        'one',
+      ]);
+      expect(all.at(-1).kind).toBe('CREATED');
+      expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    });
+  });
 });
