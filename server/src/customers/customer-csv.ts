@@ -211,3 +211,40 @@ export function buildImport(
   });
   return { rows, errors };
 }
+
+/** The import columns, plus code, owner_email and created_at; a re-import ignores the extras. */
+export const EXPORT_HEADER = [
+  'code',
+  'name',
+  'email',
+  'phone',
+  'fax',
+  'website',
+  'address',
+  'city',
+  'state',
+  'postal_code',
+  'country',
+  'type',
+  'source',
+  'grade',
+  'business_type',
+  'bank_name',
+  'bank_account',
+  'notes',
+  'contact_name',
+  'contact_email',
+  'contact_phone',
+  'owner_email',
+  'created_at',
+] as const;
+
+/** One cell: text a spreadsheet would run as a formula gets a leading ' (CSV injection), then RFC 4180 quoting. */
+export function csvCell(v: string | null | undefined): string {
+  let s = v ?? '';
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+export const csvLine = (cells: readonly (string | null | undefined)[]) =>
+  `${cells.map(csvCell).join(',')}\r\n`;

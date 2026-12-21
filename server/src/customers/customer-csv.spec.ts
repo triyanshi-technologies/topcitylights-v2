@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { buildImport, parseCsv, type ImportRefs } from './customer-csv.js';
+import {
+  buildImport,
+  csvCell,
+  csvLine,
+  EXPORT_HEADER,
+  parseCsv,
+  type ImportRefs,
+} from './customer-csv.js';
 
 const refs: ImportRefs = {
   lookups: {
@@ -108,5 +115,41 @@ describe('buildImport', () => {
       name: '=SUM(1)',
       ownerId: 'u-other',
     });
+  });
+});
+
+describe('csvCell', () => {
+  it('guards formulas (CSV injection) and quotes per RFC 4180', () => {
+    expect(csvCell('=1+1')).toBe("'=1+1");
+    expect(csvCell('+91 98765')).toBe("'+91 98765");
+    expect(csvCell('@cmd')).toBe("'@cmd");
+    expect(csvCell('a,"b"')).toBe('"a,""b"""');
+    expect(csvCell('line\nbreak')).toBe('"line\nbreak"');
+    expect(csvCell(null)).toBe('');
+    expect(csvLine(['a', null, 'b'])).toBe('a,,b\r\n');
+  });
+
+  it('an exported file re-imports to the same values', () => {
+    const line = csvLine(['CUST-0001', '=HYPERLINK("x")', '+91 1', 'a, b']);
+    const { records } = parseCsv(
+      Buffer.from(csvLine(['code', 'name', 'phone', 'notes']) + line),
+    );
+    expect(records[0]).toEqual({
+      code: 'CUST-0001',
+      name: '\'=HYPERLINK("x")',
+      phone: "'+91 1",
+      notes: 'a, b',
+    });
+    expect(buildImport(records, refs).rows[0]!.customer).toMatchObject({
+      name: '=HYPERLINK("x")',
+      phone: '+91 1',
+      notes: 'a, b',
+    });
+  });
+
+  it('the export header is the import columns plus code, owner and creation time', () => {
+    expect(EXPORT_HEADER[0]).toBe('code');
+    expect(EXPORT_HEADER).toContain('owner_email');
+    expect(EXPORT_HEADER.at(-1)).toBe('created_at');
   });
 });

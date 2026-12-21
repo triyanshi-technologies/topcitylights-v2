@@ -1126,4 +1126,62 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toBe('PAYLOAD_TOO_LARGE');
     });
   });
+
+  describe('CSV export', () => {
+    it('streams CSV in scope with the injection guard, is logged, and re-imports to the same values', async () => {
+      await create(adminCookie, {
+        name: '=SUM(1+1) Zexport',
+        phone: '+1 555 0100',
+      });
+      await create(adminCookie, {
+        name: 'Zexport Plain, Inc',
+        notes: 'line one\nline two',
+      });
+      const res = await as(adminCookie)
+        .get('/customers/export?q=zexport')
+        .expect(200);
+      expect(res.headers['content-type']).toMatch(/^text\/csv/);
+      expect(res.headers['content-disposition']).toMatch(
+        /^attachment; filename="customers-\d{4}-\d{2}-\d{2}\.csv"$/,
+      );
+      expect(res.text.startsWith('\uFEFFcode,name,email,')).toBe(true);
+      expect(res.text).toContain(",'=SUM(1+1) Zexport,");
+      expect(res.text).toContain(",'+1 555 0100,");
+      expect(res.text).toContain(',"Zexport Plain, Inc",');
+      expect(res.text).toContain('"line one\nline two"');
+      expect(await lastAudit({ action: 'customer.exported' })).toMatchObject({
+        actorId: adminId,
+        meta: { rows: 2, filters: { q: 'zexport' } },
+      });
+
+      expect(
+        (await upload(adminCookie, '/customers/import', res.text).expect(200))
+          .body.data,
+      ).toEqual({ imported: 2 });
+      const names = (
+        await prisma.base.customer.findMany({
+          where: { name: { contains: 'Zexport' } },
+        })
+      ).map((c: any) => c.name);
+      expect(
+        names.filter((n: string) => n === '=SUM(1+1) Zexport'),
+      ).toHaveLength(2);
+      expect(
+        names.filter((n: string) => n === 'Zexport Plain, Inc'),
+      ).toHaveLength(2);
+    });
+
+    it('needs customer.export; a manager exports only their own scope', async () => {
+      expect(
+        errorOf(await as(salesCookie).get('/customers/export').expect(403)),
+      ).toBe('FORBIDDEN');
+      const manager = await login('manager@topcity.test', 'user-password');
+      // The manager has no department, so their scope falls back to their own customers: none left.
+      expect(
+        (await as(manager).get('/customers/export').expect(200)).text
+          .trim()
+          .split('\r\n'),
+      ).toHaveLength(1);
+    });
+  });
 });

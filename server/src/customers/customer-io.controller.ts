@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   HttpCode,
   Post,
   Query,
@@ -12,7 +13,10 @@ import { ApiBody, ApiConsumes, ApiCookieAuth } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
+import { RawResponse } from '../common/api-response.js';
 import { RequirePermission } from '../rbac/permission.policy.js';
+import { customerFilterSchema } from './customer.schemas.js';
+import type { CustomerFilter } from './customer.schemas.js';
 import { CustomerIoService } from './customer-io.service.js';
 
 const importQuerySchema = z.object({ dryRun: z.stringbool().default(false) });
@@ -22,6 +26,17 @@ const importQuerySchema = z.object({ dryRun: z.stringbool().default(false) });
 @Controller('customers')
 export class CustomerIoController {
   constructor(private readonly io: CustomerIoService) {}
+
+  /** A CSV download, outside the JSON envelope. Errors before the first byte still get the error envelope. */
+  @Get('export')
+  @RawResponse()
+  @RequirePermission('customer.export')
+  export(
+    @Query({ schema: customerFilterSchema }) f: CustomerFilter,
+    @CurrentUser() user: AuthUser,
+  ) {
+    return this.io.export(user, f);
+  }
 
   /**
    * Guards run before the interceptor: a caller without customer.import never uploads.
