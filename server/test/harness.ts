@@ -28,7 +28,8 @@ const dbIdentity = (url?: string) => {
 let app: INestApplication;
 let prisma: any; // PrismaService
 
-export async function startApp() {
+/** `env` is applied last: e.g. GOOGLE_CLIENT_ID for the Drive tests (Google itself is always stubbed). */
+export async function startApp(env: Record<string, string> = {}) {
   const real = [process.env.DATABASE_URL, process.env.DIRECT_URL].map(
     dbIdentity,
   );
@@ -47,6 +48,7 @@ export async function startApp() {
   });
   delete process.env.GOOGLE_CLIENT_ID;
   delete process.env.RESEND_API_KEY;
+  Object.assign(process.env, env);
   execSync('npx prisma migrate reset --force', {
     stdio: 'inherit',
     env: process.env,
