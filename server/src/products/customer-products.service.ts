@@ -23,7 +23,11 @@ const select = {
   product: { select: productSelect },
 } as const;
 type Row = { product: Parameters<typeof productView>[0] } & Record<string, unknown>;
-const view = ({ product, productId: _, ...link }: Row) => ({ ...link, product: productView(product) });
+/** productId is selected for the cursor only: the product object carries it. */
+const view = ({ product, ...link }: Row) => {
+  delete link.productId;
+  return { ...link, product: productView(product) };
+};
 const inactive = () =>
   new AppError(400, ErrorCode.INVALID_REFERENCE, 'This product is inactive', [
     { field: 'productId', message: 'Inactive product' },
