@@ -1,4 +1,4 @@
-import { Controller, Delete, Get, Query, Redirect } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Put, Query, Redirect } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { ApiCookieAuth, ApiOperation } from '@nestjs/swagger';
 import { z } from 'zod';
@@ -6,6 +6,11 @@ import type { AuthUser } from '../auth/auth-user.js';
 import { RawResponse } from '../common/api-response.js';
 import { RequirePermission } from '../rbac/permission.policy.js';
 import { DriveService } from './drive.service.js';
+
+const storageSchema = z.object({
+  /** A Shared Drive link or id; null = the connected account's My Drive. */
+  sharedDrive: z.string().trim().min(1).max(500).nullable(),
+});
 
 const callbackSchema = z.object({
   code: z.string().max(2048).optional(),
@@ -40,6 +45,13 @@ export class DriveController {
   @RequirePermission('settings.manage')
   async callback(@Query({ schema: callbackSchema }) q: z.infer<typeof callbackSchema>, @CurrentUser() user: AuthUser) {
     return { url: await this.drive.connect(user.id, q), statusCode: 302 };
+  }
+
+  @ApiOperation({ summary: 'Where new images are stored: a Shared Drive (link or id), or null for My Drive.' })
+  @Put('storage')
+  @RequirePermission('settings.manage')
+  storage(@Body({ schema: storageSchema }) body: z.infer<typeof storageSchema>) {
+    return this.drive.setStorage(body.sharedDrive);
   }
 
   @Delete()

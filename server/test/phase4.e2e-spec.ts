@@ -3,7 +3,7 @@ import type { INestApplication } from '@nestjs/common';
 import sharp from 'sharp';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { DriveClient } from '../src/drive/drive.client.js';
+import { DriveClient, DriveHttpError } from '../src/drive/drive.client.js';
 import { as, createUser, errorOf, lastAudit, login, startApp, TEST_DB, WEB } from './harness.js';
 
 const image = (w: number, h: number) => sharp({ create: { width: w, height: h, channels: 3, background: '#e07a28' } });
@@ -31,7 +31,7 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
       email: 'drive@topcity.test',
     }),
     refresh: vi.spyOn(DriveClient.prototype, 'refresh').mockResolvedValue({ accessToken: 'access-2', expiresIn: 3600 }),
-    createFolder: vi.spyOn(DriveClient.prototype, 'createFolder').mockResolvedValue('folder-1'),
+    createFolder: vi.spyOn(DriveClient.prototype, 'createFolder').mockResolvedValue({ id: 'folder-1' }),
     upload: vi.spyOn(DriveClient.prototype, 'upload').mockImplementation(async () => `file-${++fileN}`),
     download: vi.spyOn(DriveClient.prototype, 'download').mockImplementation(async () => new Response(STORED)),
     remove: vi.spyOn(DriveClient.prototype, 'remove').mockResolvedValue(undefined),
@@ -179,6 +179,33 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
         email: 'drive@topcity.test',
         connectedBy: { id: adminId },
       });
+    });
+    it('storage can move to a Shared Drive the account can write to, and back', async () => {
+      const SD = '0ABCdefGhIjKlMnOpQ';
+      const put = (cookie: string, sharedDrive: string | null) =>
+        as(cookie).put('/settings/drive/storage', { sharedDrive });
+      expect(errorOf(await put(salesCookie, SD).expect(403))).toBe('FORBIDDEN');
+      expect(errorOf(await put(adminCookie, 'not a drive!').expect(400))).toBe('VALIDATION_ERROR');
+
+      // No access (Google answers 404): a clear 400, nothing changes.
+      drive.createFolder.mockRejectedValueOnce(new DriveHttpError(404));
+      expect(errorOf(await put(adminCookie, SD).expect(400))).toBe('INVALID_REFERENCE');
+      // An ordinary folder id is not a Shared Drive: the probe folder is trashed again.
+      drive.createFolder.mockResolvedValueOnce({ id: 'probe-folder' });
+      expect(errorOf(await put(adminCookie, 'https://drive.google.com/drive/folders/1aBcDeFgHiJkLmNoP').expect(400))).toBe('INVALID_REFERENCE');
+      expect(drive.remove).toHaveBeenLastCalledWith('access-2', 'probe-folder');
+      expect(await prisma.base.driveConnection.findUnique({ where: { id: 1 } })).toMatchObject({ folderId: 'folder-1', sharedDriveId: null });
+
+      drive.createFolder.mockResolvedValueOnce({ id: 'folder-sd', driveId: SD });
+      const res = await put(adminCookie, `https://drive.google.com/drive/u/0/folders/${SD}`).expect(200);
+      expect(drive.createFolder).toHaveBeenLastCalledWith('access-2', 'TopCity CRM Products', SD);
+      expect(res.body.data.storage).toEqual({ type: 'shared_drive', sharedDriveId: SD });
+      expect(await prisma.base.driveConnection.findUnique({ where: { id: 1 } })).toMatchObject({ folderId: 'folder-sd', sharedDriveId: SD });
+
+      // Back to My Drive (the image tests below expect folder-1).
+      expect((await put(adminCookie, null).expect(200)).body.data.storage).toEqual({ type: 'my_drive' });
+      expect(drive.createFolder).toHaveBeenLastCalledWith('access-2', 'TopCity CRM Products', undefined);
+      drive.remove.mockClear();
     });
   });
 

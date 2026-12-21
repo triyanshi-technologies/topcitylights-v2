@@ -507,7 +507,14 @@ model DriveConnection {
   email         String
   /// The refresh token, AES-256-GCM (drive-crypto.ts). Named "secret" so audit_row() redacts it.
   secret        String
+  /**
+   * The products folder: in the account's My Drive, or in the Shared Drive below.
+   */
   folderId      String   @map("folder_id")
+  /**
+   * Set: images go to this Shared Drive (owned by the organization, not the account). null: My Drive.
+   */
+  sharedDriveId String?  @map("shared_drive_id")
   connectedById String?  @map("connected_by") @db.Uuid
   connectedBy   User?    @relation(fields: [connectedById], references: [id], onDelete: SetNull)
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz

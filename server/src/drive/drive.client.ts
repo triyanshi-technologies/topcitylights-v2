@@ -6,11 +6,20 @@ import type { Env } from '../config/env.js';
 
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const FILES_URL = 'https://www.googleapis.com/drive/v3/files';
-const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+const UPLOAD_URL = 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id&supportsAllDrives=true';
+/** Every files call: without it Drive answers 404 for anything in a Shared Drive. */
+const ALL_DRIVES = 'supportsAllDrives=true';
 const TIMEOUT = 30_000;
 
 /** The grant was revoked or expired: an admin must connect Drive again. */
 export class DriveGrantRevoked extends Error {}
+
+/** Google refused a Drive call. `googleStatus` lets callers tell "no access" (403/404) from an outage. */
+export class DriveHttpError extends AppError {
+  constructor(readonly googleStatus: number) {
+    super(502, ErrorCode.DRIVE_ERROR, 'Google Drive did not accept the request. Try again later.');
+  }
+}
 
 export interface GoogleTokens {
   accessToken: string;
@@ -47,13 +56,18 @@ export class DriveClient {
     });
   }
 
-  async createFolder(accessToken: string, name: string): Promise<string> {
-    const res = await this.call(`${FILES_URL}?fields=id`, accessToken, {
+  /** In My Drive's root, or in `parentId` (a Shared Drive's id is also its root folder's id). */
+  async createFolder(accessToken: string, name: string, parentId?: string): Promise<{ id: string; driveId?: string }> {
+    const res = await this.call(`${FILES_URL}?fields=id,driveId&${ALL_DRIVES}`, accessToken, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, mimeType: 'application/vnd.google-apps.folder' }),
+      body: JSON.stringify({
+        name,
+        mimeType: 'application/vnd.google-apps.folder',
+        ...(parentId && { parents: [parentId] }),
+      }),
     });
-    return ((await res.json()) as { id: string }).id;
+    return (await res.json()) as { id: string; driveId?: string };
   }
 
   /** A multipart/related upload (metadata + bytes in one request): fine up to Drive's 5 MB limit for it. */
@@ -75,12 +89,20 @@ export class DriveClient {
 
   /** The file's bytes, as a response to stream on. */
   download(accessToken: string, fileId: string): Promise<Response> {
-    return this.call(`${FILES_URL}/${encodeURIComponent(fileId)}?alt=media`, accessToken);
+    return this.call(`${FILES_URL}/${encodeURIComponent(fileId)}?alt=media&${ALL_DRIVES}`, accessToken);
   }
 
-  /** Already gone counts as deleted. */
+  /**
+   * Moves the file to Drive's trash (emptied after 30 days). Trash, not delete: in a Shared Drive only
+   * managers may delete, while a Content manager may trash. Already gone counts as removed.
+   */
   async remove(accessToken: string, fileId: string): Promise<void> {
-    await this.call(`${FILES_URL}/${encodeURIComponent(fileId)}`, accessToken, { method: 'DELETE' }, [404]);
+    await this.call(
+      `${FILES_URL}/${encodeURIComponent(fileId)}?fields=id&${ALL_DRIVES}`,
+      accessToken,
+      { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) },
+      [404],
+    );
   }
 
   private async token(params: Record<string, string>): Promise<GoogleTokens> {
@@ -113,7 +135,8 @@ export class DriveClient {
     });
     if (!res.ok && !okAlso.includes(res.status)) {
       const text = await res.text().catch(() => '');
-      throw this.failed(`${init.method ?? 'GET'} ${url.split('?')[0]} ${res.status} ${text.slice(0, 300)}`);
+      this.logger.error(`Google Drive: ${init.method ?? 'GET'} ${url.split('?')[0]} ${res.status} ${text.slice(0, 300)}`);
+      throw new DriveHttpError(res.status);
     }
     return res;
   }

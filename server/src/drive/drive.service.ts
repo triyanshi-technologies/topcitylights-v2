@@ -3,14 +3,27 @@ import { ConfigService } from '@nestjs/config';
 import { AppError, ErrorCode } from '../common/errors.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DriveClient, DriveGrantRevoked } from './drive.client.js';
+import { DriveClient, DriveGrantRevoked, DriveHttpError } from './drive.client.js';
 import { seal, signState, unseal, verifyState } from './drive-crypto.js';
 
 const SCOPES = 'openid email https://www.googleapis.com/auth/drive.file';
 const FOLDER = 'TopCity CRM Products';
 
+/** A Shared Drive id, or a link to one (https://drive.google.com/drive/folders/<id>, /drive/u/1/folders/<id>). */
+export function sharedDriveIdOf(input: string): string | null {
+  const s = input.trim();
+  const fromUrl = /\/folders\/([\w-]+)/.exec(s)?.[1];
+  const id = fromUrl ?? s;
+  return /^[\w-]{10,100}$/.test(id) ? id : null;
+}
+
 const notConnected = (message = 'Google Drive is not connected. An admin can connect it in Settings.') =>
   new AppError(409, ErrorCode.DRIVE_NOT_CONNECTED, message);
+
+const noSharedDrive = () =>
+  new AppError(400, ErrorCode.INVALID_REFERENCE, 'Not a Shared Drive the connected account can add files to', [
+    { field: 'sharedDrive', message: 'Add the connected Google account to the Shared Drive as a Content manager' },
+  ]);
 
 /**
  * The company's one Google Drive (spec: docs/specs/2026-12-21-phase-4-products-design.md).
@@ -44,10 +57,23 @@ export class DriveService {
     this.ensureEnabled();
     const row = await this.prisma.base.driveConnection.findUnique({
       where: { id: 1 },
-      select: { email: true, createdAt: true, connectedBy: { select: { id: true, name: true } } },
+      select: {
+        email: true,
+        sharedDriveId: true,
+        createdAt: true,
+        connectedBy: { select: { id: true, name: true } },
+      },
     });
     return row
-      ? { connected: true, email: row.email, connectedAt: row.createdAt, connectedBy: row.connectedBy }
+      ? {
+          connected: true,
+          email: row.email,
+          connectedAt: row.createdAt,
+          connectedBy: row.connectedBy,
+          storage: row.sharedDriveId
+            ? { type: 'shared_drive' as const, sharedDriveId: row.sharedDriveId }
+            : { type: 'my_drive' as const },
+        }
       : { connected: false };
   }
 
@@ -76,8 +102,15 @@ export class DriveService {
     try {
       const t = await this.client.exchangeCode(q.code, this.redirectUri);
       if (!t.refreshToken || !t.email) return back('error=drive');
-      const folderId = await this.client.createFolder(t.accessToken, FOLDER);
-      const data = { email: t.email, secret: seal(this.key, t.refreshToken), folderId, connectedById: userId };
+      const { id: folderId } = await this.client.createFolder(t.accessToken, FOLDER);
+      // A (re)connect starts in My Drive: the new account may not be a member of the Shared Drive.
+      const data = {
+        email: t.email,
+        secret: seal(this.key, t.refreshToken),
+        folderId,
+        sharedDriveId: null,
+        connectedById: userId,
+      };
       await this.prisma.db.driveConnection.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
       this.cached = undefined;
       return back('connected=1');
@@ -85,6 +118,37 @@ export class DriveService {
       this.logger.error(`Drive connect failed: ${String(e)}`);
       return back('error=drive');
     }
+  }
+
+  /**
+   * Where new images go: a Shared Drive (`sharedDrive` = its id or link), or back to My Drive (null).
+   * The connected account must be a Content manager (or above) of the Shared Drive. A products folder is
+   * created there, which proves the access. Images already stored stay where they are and keep working.
+   */
+  async setStorage(sharedDrive: string | null) {
+    const { token } = await this.access();
+    const target = sharedDrive === null ? null : sharedDriveIdOf(sharedDrive);
+    if (sharedDrive !== null && !target)
+      throw new AppError(400, ErrorCode.VALIDATION_ERROR, 'Some fields are invalid', [
+        { field: 'sharedDrive', message: 'Paste the Shared Drive link or its id' },
+      ]);
+    let folder: { id: string; driveId?: string };
+    try {
+      folder = await this.client.createFolder(token, FOLDER, target ?? undefined);
+    } catch (e) {
+      if (target && e instanceof DriveHttpError && [403, 404].includes(e.googleStatus)) throw noSharedDrive();
+      throw e;
+    }
+    if (target && folder.driveId !== target) {
+      // The id was a folder in someone's My Drive, or a folder inside a Shared Drive: not a Shared Drive.
+      await this.remove(folder.id);
+      throw noSharedDrive();
+    }
+    await this.prisma.db.driveConnection.update({
+      where: { id: 1 },
+      data: { folderId: folder.id, sharedDriveId: target },
+    });
+    return this.status();
   }
 
   /** Files stay in Drive: connecting the same account again makes them reachable. */
