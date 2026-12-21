@@ -101,6 +101,19 @@ describe.skipIf(!TEST_DB)('Phase 4 (e2e)', () => {
       } while (cursor);
       expect(names).toEqual(['Bulb 12W', 'Bulb 9W', 'LED Panel 60x60']);
       expect(errorOf(await as(salesCookie).get('/products?cursor=bad').expect(400))).toBe('BAD_REQUEST');
+      // LIKE wildcards are plain characters in a search.
+      expect((await as(salesCookie).get('/products?q=%25').expect(200)).body.data).toEqual([]);
+      expect((await as(salesCookie).get('/products?q=B_lb').expect(200)).body.data).toEqual([]);
+    });
+
+    it('search uses the trigram indexes', async () => {
+      const plan = await prisma.base.$transaction(async (tx: any) => {
+        await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+        return tx.$queryRaw`EXPLAIN SELECT id FROM products WHERE name ILIKE '%panel%' OR sku ILIKE '%panel%'`;
+      });
+      const text = plan.map((r: any) => r['QUERY PLAN']).join('\n');
+      expect(text).toContain('products_name_trgm_idx');
+      expect(text).toContain('products_sku_trgm_idx');
     });
 
     it('unknown ids are 404', async () => {

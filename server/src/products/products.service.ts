@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
-import { decodeCursor, encodeCursor } from '../customers/customer.schemas.js';
+import { decodeCursor, encodeCursor, escapeLike } from '../customers/customer.schemas.js';
 import { DriveService } from '../drive/drive.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -24,13 +24,15 @@ export class ProductsService {
     private readonly drive: DriveService,
   ) {}
 
-  /** Keyset on (name, id). ponytail: ILIKE scan, fine for a catalog of thousands; add a trigram index past that. */
+  /** Keyset on (name, id). Search is ILIKE on name and SKU, backed by trigram indexes (3+ characters). */
   async list(q: ProductListQuery) {
     const where: Prisma.ProductWhereInput[] = [];
-    if (q.q)
+    if (q.q) {
+      const term = escapeLike(q.q);
       where.push({
-        OR: [{ name: { contains: q.q, mode: 'insensitive' } }, { sku: { contains: q.q, mode: 'insensitive' } }],
+        OR: [{ name: { contains: term, mode: 'insensitive' } }, { sku: { contains: term, mode: 'insensitive' } }],
       });
+    }
     if (q.active !== undefined) where.push({ isActive: q.active });
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
