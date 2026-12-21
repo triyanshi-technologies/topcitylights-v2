@@ -80,9 +80,12 @@ Spec: [specs/2026-12-18-phase-3-customers-design.md](specs/2026-12-18-phase-3-cu
 - [x] List: trigram search, filters, keyset paging per sort, data scope, separate count; sized for ~1M customers
 - [x] CSV import (dry run, all or nothing, 50k rows) and streamed export (both audited)
 
-## Phase 4: Products
-- [ ] Product catalog (`product.manage`)
-- [ ] Customer ↔ products (many-to-many)
+## Phase 4: Products ✅ (2026-12-21, 20/20 e2e in `test/phase4.e2e-spec.ts`; all 116 e2e + 141 unit pass)
+Spec: [specs/2026-12-21-phase-4-products-design.md](specs/2026-12-21-phase-4-products-design.md)
+
+- [x] Product catalog: name, SKU (unique ignoring case), description, active (`product.manage` writes; anyone signed in reads); search, keyset paging; a product customers have can't be deleted
+- [x] Customer ↔ products (many-to-many) with a note; changes on the customer timeline
+- [x] One image per product in the company's Google Drive: an admin connects one account (`/settings/drive`, `drive.file` scope, refresh token AES-256-GCM); JPEG/PNG/WebP by magic bytes, ≤ 5 MB; served through the API
 
 ## Phase 5: Email (configurable providers)
 > **ON HOLD:** the provider setup is undecided. SMTP.com only sends, so receiving needs the Gmail API or IMAP. Decide before writing the Phase 5 spec.
