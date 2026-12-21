@@ -80,12 +80,12 @@ Spec: [specs/2026-12-18-phase-3-customers-design.md](specs/2026-12-18-phase-3-cu
 - [x] List: trigram search, filters, keyset paging per sort, data scope, separate count; sized for ~1M customers
 - [x] CSV import (dry run, all or nothing, 50k rows) and streamed export (both audited)
 
-## Phase 4: Products ✅ (2026-12-21, 20/20 e2e in `test/phase4.e2e-spec.ts`; all 116 e2e + 141 unit pass)
+## Phase 4: Products ✅ (2026-12-21, 26/26 e2e in `test/phase4.e2e-spec.ts`; all 122 e2e + 151 unit pass)
 Spec: [specs/2026-12-21-phase-4-products-design.md](specs/2026-12-21-phase-4-products-design.md)
 
-- [x] Product catalog: name, SKU (unique ignoring case), description, active (`product.manage` writes; anyone signed in reads); search, keyset paging; a product customers have can't be deleted
-- [x] Customer ↔ products (many-to-many) with a note; changes on the customer timeline
-- [x] One image per product in the company's Google Drive: an admin connects one account (`/settings/drive`, `drive.file` scope, refresh token AES-256-GCM); JPEG/PNG/WebP by magic bytes, ≤ 5 MB; served through the API
+- [x] Product catalog: name, SKU (unique ignoring case), description, active (`product.manage` writes; anyone signed in reads); trigram-indexed search, keyset paging; a product customers have can't be deleted
+- [x] Customer ↔ products (many-to-many) with a note: add one or many at once, paged per customer, `GET /customers?productId=` for the customers of a product; changes on the customer timeline
+- [x] One image per product in Google Drive: an admin connects one account (`/settings/drive`, `drive.file` scope, refresh token AES-256-GCM); up to 20 MB in JPEG/PNG/WebP/GIF/TIFF/HEIC/AVIF, stored as WebP (sharp, ≤ 2048 px, metadata stripped); served through the API
 
 ## Phase 5: Email (configurable providers)
 > **ON HOLD:** the provider setup is undecided. SMTP.com only sends, so receiving needs the Gmail API or IMAP. Decide before writing the Phase 5 spec.
@@ -100,7 +100,8 @@ Spec: [specs/2026-12-21-phase-4-products-design.md](specs/2026-12-21-phase-4-pro
 - [ ] Sanitized HTML (DOMPurify) and attachments served through the API (audited)
 
 ## Phase 6: Files
-- [ ] Google Drive Shared Drive storage
+- [x] Google Drive Shared Drive storage: `PUT /settings/drive/storage` points files at a Shared Drive (the connected account as Content manager), checked by creating the folder there; files are trashed, not deleted (see the Phase 4 spec)
+- [ ] File attachments on customers (uses the storage above)
 
 ## Later
 Follow-ups and reminders, opportunities, approval box, open tracking, WhatsApp, AI features.
