@@ -41,6 +41,27 @@ enum LocationStatus {
   UNKNOWN
 }
 
+enum CustomerStatus {
+  ACTIVE
+  POOL
+  RECYCLED
+}
+
+enum CustomerEventKind {
+  CREATED
+  UPDATED
+  OWNER_CHANGED
+  RELEASED
+  CLAIMED
+  RECYCLED
+  RESTORED
+  IMPORTED
+  NOTE
+  CALL
+  MEETING
+  VISIT
+}
+
 model User {
   id           String      @id @default(uuid()) @db.Uuid
   /// Always trimmed + lowercased by the API.
@@ -62,6 +83,11 @@ model User {
 
   invites     Invite[]
   loginEvents LoginEvent[]
+
+  ownedCustomers   Customer[]      @relation("CustomerOwner")
+  createdCustomers Customer[]      @relation("CustomerCreator")
+  customerEvents   CustomerEvent[] @relation("CustomerEventActor")
+  customerStars    CustomerStar[]
 
   @@index([roleId])
   @@index([departmentId])
@@ -219,21 +245,23 @@ model AuditLog {
 
 /// Single row (id = 1, CHECK in the migration). Audited.
 model CompanySettings {
-  id          Int      @id @default(1)
-  crmName     String   @default("TopCity Light CRM") @map("crm_name")
-  logoUrl     String?  @map("logo_url")
-  legalName   String?  @map("legal_name")
-  address     String?
-  city        String?
-  state       String?
-  postalCode  String?  @map("postal_code")
-  countryCode String?  @map("country_code")
-  phone       String?
-  email       String?
-  website     String?
-  timezone    String   @default("Asia/Kolkata")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id                   Int      @id @default(1)
+  crmName              String   @default("TopCity Light CRM") @map("crm_name")
+  logoUrl              String?  @map("logo_url")
+  legalName            String?  @map("legal_name")
+  address              String?
+  city                 String?
+  state                String?
+  postalCode           String?  @map("postal_code")
+  countryCode          String?  @map("country_code")
+  phone                String?
+  email                String?
+  website              String?
+  timezone             String   @default("Asia/Kolkata")
+  /// Days a customer stays in the Recycle Box before the daily purge (1–365).
+  recycleRetentionDays Int      @default(30) @map("recycle_retention_days")
+  createdAt            DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt            DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("company_settings")
 }
@@ -248,6 +276,11 @@ model LookupValue {
   sortOrder Int        @default(0) @map("sort_order")
   createdAt DateTime   @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  typeCustomers         Customer[] @relation("CustomerType")
+  sourceCustomers       Customer[] @relation("CustomerSource")
+  gradeCustomers        Customer[] @relation("CustomerGrade")
+  businessTypeCustomers Customer[] @relation("CustomerBusinessType")
 
   @@index([list, sortOrder])
   @@map("lookup_values")
@@ -292,4 +325,132 @@ model IpLocation {
   updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   @@map("ip_locations")
+}
+
+/// Number formats for generated codes, one row per series (id = 'customer'). Audited.
+/// The counter is the Postgres sequence customer_code_seq, not a column.
+model NumberSeries {
+  id        String   @id
+  prefix    String   @default("CUST-")
+  suffix    String   @default("")
+  minDigits Int      @default(4) @map("min_digits")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("number_series")
+}
+
+/// Audited. Hand-written in the migration: the code trigger, the generated columns
+/// (name_key, search_text), the status/owner CHECK, the name and trigram indexes.
+model Customer {
+  id              String         @id @default(uuid()) @db.Uuid
+  /// From customer_code_seq. Sorts "newest". BigInt: never put it in a response.
+  codeNumber      BigInt         @unique @default(dbgenerated("nextval('customer_code_seq'::regclass)")) @map("code_number")
+  /// Set by the set_customer_code() trigger on insert; never changes.
+  code            String         @unique @default(dbgenerated("''"))
+  name            String
+  typeId          String?        @map("type_id") @db.Uuid
+  type            LookupValue?   @relation("CustomerType", fields: [typeId], references: [id], onDelete: Restrict)
+  sourceId        String?        @map("source_id") @db.Uuid
+  source          LookupValue?   @relation("CustomerSource", fields: [sourceId], references: [id], onDelete: Restrict)
+  gradeId         String?        @map("grade_id") @db.Uuid
+  grade           LookupValue?   @relation("CustomerGrade", fields: [gradeId], references: [id], onDelete: Restrict)
+  businessTypeId  String?        @map("business_type_id") @db.Uuid
+  businessType    LookupValue?   @relation("CustomerBusinessType", fields: [businessTypeId], references: [id], onDelete: Restrict)
+  /// ISO alpha-2.
+  countryCode     String?        @map("country_code")
+  email           String?
+  phone           String?
+  fax             String?
+  website         String?
+  address         String?
+  city            String?
+  /// Province / state.
+  state           String?
+  postalCode      String?        @map("postal_code")
+  bankName        String?        @map("bank_name")
+  bankAccount     String?        @map("bank_account")
+  notes           String?
+  ownerId         String?        @map("owner_id") @db.Uuid
+  owner           User?          @relation("CustomerOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  status          CustomerStatus @default(ACTIVE)
+  statusChangedAt DateTime?      @map("status_changed_at") @db.Timestamptz
+  createdById     String?        @map("created_by") @db.Uuid
+  createdBy       User?          @relation("CustomerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  /// Milliseconds, like JS dates, so keyset cursors match exactly.
+  lastActivityAt  DateTime       @default(dbgenerated("date_trunc('milliseconds', now())")) @map("last_activity_at") @db.Timestamptz
+  /// Contact names, emails and phones, lower-cased. Kept by triggers on customer_contacts.
+  contactsText    String?        @map("contacts_text")
+  /// GENERATED ALWAYS (migration): lower(name). Read-only.
+  nameKey         String?        @map("name_key")
+  /// GENERATED ALWAYS (migration): what `q` searches. Read-only.
+  searchText      String?        @map("search_text")
+  createdAt       DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  contacts CustomerContact[]
+  stars    CustomerStar[]
+  events   CustomerEvent[]
+
+  @@index([status, codeNumber])
+  @@index([status, lastActivityAt(sort: Desc), id(sort: Desc)])
+  @@index([ownerId])
+  @@index([typeId])
+  @@index([sourceId])
+  @@index([gradeId])
+  @@index([businessTypeId])
+  @@index([countryCode])
+  @@map("customers")
+}
+
+/// Audited. At most one primary per customer (partial unique index in the migration).
+model CustomerContact {
+  id         String   @id @default(uuid()) @db.Uuid
+  customerId String   @map("customer_id") @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  name       String
+  title      String?
+  email      String?
+  phone      String?
+  mobile     String?
+  isPrimary  Boolean  @default(false) @map("is_primary")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([customerId])
+  @@map("customer_contacts")
+}
+
+/// Personal favourites. Not audited.
+model CustomerStar {
+  userId     String   @map("user_id") @db.Uuid
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  customerId String   @map("customer_id") @db.Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@id([userId, customerId])
+  @@index([customerId])
+  @@map("customer_stars")
+}
+
+/// The customer timeline. Not audited, and kept apart from audit_log (12 months): it lives as long as the customer.
+model CustomerEvent {
+  id         BigInt            @id @default(autoincrement())
+  customerId String            @map("customer_id") @db.Uuid
+  customer   Customer          @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  at         DateTime          @default(now()) @db.Timestamptz
+  /// null = the system (a job).
+  actorId    String?           @map("actor_id") @db.Uuid
+  actor      User?             @relation("CustomerEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  kind       CustomerEventKind
+  /// Manual notes only.
+  body       String?
+  meta       Json?
+  createdAt  DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([customerId, id(sort: Desc)])
+  @@map("customer_events")
 }

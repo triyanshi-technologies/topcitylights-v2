@@ -44,12 +44,23 @@ export const ErrorCode = {
   SESSION_NOT_FOUND: 'SESSION_NOT_FOUND',
   // settings
   LOOKUP_NOT_FOUND: 'LOOKUP_NOT_FOUND',
+  // customers
+  CUSTOMER_NOT_FOUND: 'CUSTOMER_NOT_FOUND',
+  CONTACT_NOT_FOUND: 'CONTACT_NOT_FOUND',
+  NOTE_NOT_FOUND: 'NOTE_NOT_FOUND',
+  ALREADY_CLAIMED: 'ALREADY_CLAIMED',
+  INVALID_STATUS: 'INVALID_STATUS',
+  NEXT_NUMBER_TOO_LOW: 'NEXT_NUMBER_TOO_LOW',
+  IMPORT_INVALID: 'IMPORT_INVALID',
+  PAYLOAD_TOO_LARGE: 'PAYLOAD_TOO_LARGE',
 } as const;
 export type ErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 
 export interface ErrorDetail {
   field?: string;
   message: string;
+  /** CSV imports: the spreadsheet row (the header is row 1). */
+  row?: number;
 }
 
 /** A domain error: the status, a stable code, and a message for people. */
@@ -70,5 +81,6 @@ export const DEFAULT_CODE: Partial<Record<number, ErrorCode>> = {
   403: ErrorCode.FORBIDDEN,
   404: ErrorCode.NOT_FOUND,
   409: ErrorCode.CONFLICT,
+  413: ErrorCode.PAYLOAD_TOO_LARGE,
   429: ErrorCode.RATE_LIMITED,
 };

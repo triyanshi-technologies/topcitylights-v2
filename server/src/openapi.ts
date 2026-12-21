@@ -24,7 +24,11 @@ const API_ERROR: Schema = {
       items: {
         type: 'object',
         required: ['message'],
-        properties: { field: { type: 'string' }, message: { type: 'string' } },
+        properties: {
+          field: { type: 'string' },
+          message: { type: 'string' },
+          row: { type: 'integer' },
+        },
       },
     },
     requestId: { type: 'string' },

@@ -32,7 +32,7 @@ export const countryName = (code: string) => regionNames.of(code) ?? code;
 
 /** Starting values. Admins rename, reorder, deactivate or delete them freely. */
 const STARTER: Record<Exclude<LookupList, 'COUNTRY'>, string[]> = {
-  TYPE: ['Customer', 'Prospect', 'Supplier'],
+  TYPE: ['Lead', 'Prospect', 'Customer', 'Supplier'],
   SOURCE: ['Website', 'Referral', 'Exhibition', 'Cold call'],
   GRADE: ['A', 'B', 'C'],
   BUSINESS_TYPE: ['Retailer', 'Wholesaler', 'Distributor', 'Manufacturer'],
