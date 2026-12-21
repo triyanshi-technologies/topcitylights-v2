@@ -71,12 +71,15 @@ export class PrismaService implements OnModuleDestroy {
     this.db = extend(this.base, () => this.actorId());
   }
 
-  /** Interactive transaction with the audit settings applied first. */
-  tx<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /** Interactive transaction with the audit settings applied first. Pass `timeout` for long ones (imports). */
+  tx<T>(
+    fn: (tx: Tx) => Promise<T>,
+    options?: { timeout?: number },
+  ): Promise<T> {
     return this.base.$transaction(async (tx) => {
       await tx.$queryRaw(auditSettings(this.actorId()));
       return fn(tx);
-    });
+    }, options);
   }
 
   private actorId(): string | undefined {

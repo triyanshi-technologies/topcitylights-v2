@@ -10,6 +10,7 @@ import {
   login,
   startApp,
   TEST_DB,
+  upload,
 } from './harness.js';
 
 /** The SQLSTATE a raw statement failed with, or 'no error'. */
@@ -969,6 +970,160 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ]);
       expect(all.at(-1).kind).toBe('CREATED');
       expect(new Set(all.map((e) => e.id)).size).toBe(all.length);
+    });
+  });
+
+  describe('CSV import', () => {
+    const count = async (q: string) =>
+      (await as(adminCookie).get(`/customers/count?q=${encodeURIComponent(q)}`))
+        .body.data.count;
+
+    it('a dry run reports every bad row; the real import of that file writes nothing', async () => {
+      const csv =
+        'name,email,type\nImpbad Ok,ok@imp.test,\nImpbad Email,not-an-email,\nImpbad Type,,Nonexistent\n,nobody@imp.test,\n';
+      const dry = (
+        await upload(adminCookie, '/customers/import?dryRun=true', csv).expect(
+          200,
+        )
+      ).body.data;
+      expect(dry).toMatchObject({ rows: 4, valid: 1 });
+      expect(dry.errors.map((e: any) => [e.row, e.field])).toEqual([
+        [3, 'email'],
+        [4, 'type'],
+        [5, 'name'],
+      ]);
+      const res = await upload(adminCookie, '/customers/import', csv).expect(
+        400,
+      );
+      expect(errorOf(res)).toBe('IMPORT_INVALID');
+      expect(res.body.details).toContainEqual(
+        expect.objectContaining({ row: 3, field: 'email' }),
+      );
+      expect(await count('impbad')).toBe(0);
+    });
+
+    it('imports with codes in file order, contacts, owners, IMPORTED events and one event-log entry', async () => {
+      const { nextNumber } = (
+        await as(adminCookie).get('/settings/customer-code')
+      ).body.data;
+      const csv = [
+        'Name,Email,Phone,Province,Country,Type,Source,Contact Name,Contact Email,Owner Email',
+        'Imp Alpha,alpha@imp.test,+91 11111 11111,Gujarat,India,Prospect,Website,Asha,asha@imp.test,',
+        '"Imp Beta, Ltd",,,,IN,,,,,other@topcity.test',
+        'Imp Gamma,,,,,,,,,',
+      ].join('\r\n');
+      expect(
+        (
+          await upload(
+            adminCookie,
+            '/customers/import',
+            csv,
+            'leads.csv',
+          ).expect(200)
+        ).body.data,
+      ).toEqual({ imported: 3 });
+      const rows = await prisma.base.customer.findMany({
+        where: { name: { startsWith: 'Imp ' } },
+        orderBy: { codeNumber: 'asc' },
+        include: { type: true, source: true, contacts: true },
+      });
+      expect(rows.map((r: any) => r.name)).toEqual([
+        'Imp Alpha',
+        'Imp Beta, Ltd',
+        'Imp Gamma',
+      ]);
+      // nextNumber is past 100,000 by now (Task 3), so no padding.
+      expect(rows.map((r: any) => r.code)).toEqual(
+        [0, 1, 2].map((i) => `CUST-${nextNumber + i}`),
+      );
+      expect(rows[0]).toMatchObject({
+        state: 'Gujarat',
+        countryCode: 'IN',
+        phone: '+91 11111 11111',
+        type: { name: 'Prospect' },
+        source: { name: 'Website' },
+        ownerId: adminId,
+      });
+      expect(rows[0].contacts).toMatchObject([
+        { name: 'Asha', email: 'asha@imp.test', isPrimary: true },
+      ]);
+      expect(rows[1]).toMatchObject({ countryCode: 'IN', ownerId: otherId });
+      expect(rows[2]).toMatchObject({ type: { name: 'Lead' }, contacts: [] });
+      const ids = rows.map((r: any) => r.id);
+      expect(
+        await prisma.base.customerEvent.count({
+          where: { customerId: { in: ids }, kind: 'IMPORTED' },
+        }),
+      ).toBe(3);
+      expect(await lastAudit({ action: 'customer.imported' })).toMatchObject({
+        actorId: adminId,
+        meta: { rows: 3, fileName: 'leads.csv' },
+      });
+    });
+
+    it("imports the old CRM's sample format", async () => {
+      const csv = [
+        'name,email,phone,company,address,city,province,country,postal_code,fax,bank_name,bank_account,website,contact_person_name,contact_person_email,contact_person_phone,notes,status',
+        'Old Lumen Traders,lumen@old.test,+91 22222 22222,Lumen Pvt Ltd,12 MG Road,Surat,Gujarat,India,395007,,HDFC,001122334455,www.lumen.test,Ravi Patel,ravi@lumen.test,+91 33333 33333,From the old CRM,Lead',
+        ',,,Old Only Company,,,,,,,,,,,,,,Customer',
+      ].join('\n');
+      expect(
+        (await upload(adminCookie, '/customers/import', csv).expect(200)).body
+          .data,
+      ).toEqual({ imported: 2 });
+      const lumen = await prisma.base.customer.findFirst({
+        where: { name: 'Old Lumen Traders' },
+        include: { type: true, contacts: true },
+      });
+      expect(lumen).toMatchObject({
+        city: 'Surat',
+        state: 'Gujarat',
+        countryCode: 'IN',
+        postalCode: '395007',
+        bankName: 'HDFC',
+        website: 'www.lumen.test',
+        notes: 'From the old CRM',
+        type: { name: 'Lead' },
+      });
+      expect(lumen.contacts).toMatchObject([
+        { name: 'Ravi Patel', phone: '+91 33333 33333', isPrimary: true },
+      ]);
+      expect(
+        await prisma.base.customer.findFirst({
+          where: { name: 'Old Only Company' },
+          include: { type: true },
+        }),
+      ).toMatchObject({
+        type: { name: 'Customer' },
+      });
+    });
+
+    it('needs a file with a name column, customer.import, and at most 10 MB', async () => {
+      expect(
+        errorOf(await as(adminCookie).post('/customers/import').expect(400)),
+      ).toBe('BAD_REQUEST');
+      expect(
+        errorOf(
+          await upload(
+            adminCookie,
+            '/customers/import',
+            'email\na@b.test\n',
+          ).expect(400),
+        ),
+      ).toBe('IMPORT_INVALID');
+      expect(
+        errorOf(
+          await upload(salesCookie, '/customers/import', 'name\nX\n').expect(
+            403,
+          ),
+        ),
+      ).toBe('FORBIDDEN');
+      const big = `name\n${'x'.repeat(10 * 1024 * 1024)}\n`;
+      expect(
+        errorOf(
+          await upload(adminCookie, '/customers/import', big).expect(413),
+        ),
+      ).toBe('PAYLOAD_TOO_LARGE');
     });
   });
 });

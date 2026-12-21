@@ -187,6 +187,18 @@ export const anon = (headers: Headers = {}) => ({
       headers,
     ).send(body),
 });
+/** A multipart upload of `csv` as the "file" field. */
+export const upload = (
+  cookie: string,
+  url: string,
+  csv: string | Buffer,
+  filename = 'customers.csv',
+) =>
+  request(app.getHttpServer())
+    .post(url)
+    .set('Cookie', cookie)
+    .set('Origin', WEB)
+    .attach('file', Buffer.from(csv), filename);
 /** Asserts the error envelope and returns its errorCode. */
 export const errorOf = (res: request.Response) => {
   expect(res.body).toMatchObject({ success: false, statusCode: res.status });
