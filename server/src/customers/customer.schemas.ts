@@ -139,7 +139,11 @@ interface Sort {
   after(value: string, id: string): Prisma.CustomerWhereInput | null;
 }
 
-/** Each sort has its own index (migration), so every page is an index range scan. */
+/**
+ * Each sort has its own index (migration), so every page is an index range scan.
+ * Two-column cursors lead with the inclusive bound (gte/lte): Postgres can't range-scan
+ * `a > x OR (a = x AND id > y)` alone, and filtered every earlier row (130k at 200k customers).
+ */
 export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
   newest: {
     orderBy: [{ codeNumber: 'desc' }],
@@ -151,7 +155,8 @@ export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
     orderBy: [{ nameKey: 'asc' }, { id: 'asc' }],
     value: (r) => r.nameKey ?? '',
     after: (v, id) => ({
-      OR: [{ nameKey: { gt: v } }, { nameKey: v, id: { gt: id } }],
+      nameKey: { gte: v },
+      OR: [{ nameKey: { gt: v } }, { id: { gt: id } }],
     }),
   },
   lastActivity: {
@@ -162,10 +167,8 @@ export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
       return Number.isNaN(at.getTime())
         ? null
         : {
-            OR: [
-              { lastActivityAt: { lt: at } },
-              { lastActivityAt: at, id: { lt: id } },
-            ],
+            lastActivityAt: { lte: at },
+            OR: [{ lastActivityAt: { lt: at } }, { id: { lt: id } }],
           };
     },
   },

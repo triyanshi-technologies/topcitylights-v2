@@ -72,8 +72,15 @@ describe('cursors', () => {
     expect(SORTS.newest.after('42', ID)).toEqual({ codeNumber: { lt: 42n } });
     expect(SORTS.newest.after('12; DROP', ID)).toBeNull();
     expect(SORTS.lastActivity.after('yesterday', ID)).toBeNull();
+    // The leading inclusive bound is what lets the index range-scan (see SORTS).
     expect(SORTS.name.after('acme', ID)).toEqual({
-      OR: [{ nameKey: { gt: 'acme' } }, { nameKey: 'acme', id: { gt: ID } }],
+      nameKey: { gte: 'acme' },
+      OR: [{ nameKey: { gt: 'acme' } }, { id: { gt: ID } }],
+    });
+    const at = new Date('2026-12-21T10:00:00.000Z');
+    expect(SORTS.lastActivity.after(at.toISOString(), ID)).toEqual({
+      lastActivityAt: { lte: at },
+      OR: [{ lastActivityAt: { lt: at } }, { id: { lt: ID } }],
     });
   });
 });
