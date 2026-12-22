@@ -246,7 +246,7 @@ export class CustomerIoService {
       countries,
       users: new Map(users.map((u) => [u.email, u.id])),
       importerId: user.id,
-      canAssign: hasPermission(user, 'customer.transfer_pool'),
+      canAssign: hasPermission(user, 'customer.transfer'),
       defaultTypeId: typeId,
     };
   }

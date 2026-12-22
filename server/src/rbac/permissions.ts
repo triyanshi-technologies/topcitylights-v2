@@ -7,7 +7,7 @@ export const PERMISSION_GROUPS = {
     'customer.create',
     'customer.update',
     'customer.delete',
-    'customer.transfer_pool',
+    'customer.transfer',
     'customer.import',
     'customer.export',
   ],
@@ -42,7 +42,7 @@ export const BUILT_IN_ROLES: readonly BuiltInRole[] = [
     name: 'Salesperson',
     description: 'Works on their own customers',
     dataScope: 'OWN',
-    permissions: ['customer.read', 'customer.create', 'customer.update', 'customer.transfer_pool', 'mail.send'],
+    permissions: ['customer.read', 'customer.create', 'customer.update', 'customer.transfer', 'mail.send'],
   },
   { name: 'Viewer', description: 'Read-only access to their own customers', dataScope: 'OWN', permissions: ['customer.read'] },
 ];

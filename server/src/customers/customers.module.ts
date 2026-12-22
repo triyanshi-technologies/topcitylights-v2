@@ -7,7 +7,6 @@ import { CustomerContactsController } from './customer-contacts.controller.js';
 import { CustomerContactsService } from './customer-contacts.service.js';
 import { CustomerIoController } from './customer-io.controller.js';
 import { CustomerIoService } from './customer-io.service.js';
-import { CustomerPurgeJob } from './customer-purge.job.js';
 import { CustomerStateService } from './customer-state.service.js';
 import { CustomerTimelineController } from './customer-timeline.controller.js';
 import { CustomerTimelineService } from './customer-timeline.service.js';
@@ -30,7 +29,6 @@ import { CustomersService } from './customers.service.js';
     CustomerCodeService,
     CustomersService,
     CustomerStateService,
-    CustomerPurgeJob,
     CustomerContactsService,
     CustomerTimelineService,
     CustomerIoService,

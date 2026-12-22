@@ -104,7 +104,7 @@ export interface ImportRefs {
   /** ACTIVE users: email → id. */
   users: Map<string, string>;
   importerId: string;
-  /** customer.transfer_pool: owner_email may name someone else. */
+  /** customer.transfer: owner_email may name someone else. */
   canAssign: boolean;
   defaultTypeId: string | null;
 }
@@ -175,10 +175,7 @@ export function buildImport(
       const id = refs.users.get(ownerEmail);
       if (!id) fail('owner_email', 'Not an active user');
       else if (id !== refs.importerId && !refs.canAssign)
-        fail(
-          'owner_email',
-          'Choosing another owner needs customer.transfer_pool',
-        );
+        fail('owner_email', 'Choosing another owner needs customer.transfer');
       else ownerId = id;
     }
 

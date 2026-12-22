@@ -50,14 +50,14 @@ describe('escapeLike', () => {
 
 describe('filterWhere', () => {
   it('searches the lower-cased text, plus the digits of a phone-like query', () => {
-    expect(filterWhere({ view: 'active', q: 'Acme' }).OR).toEqual([
+    expect(filterWhere({ q: 'Acme' }).OR).toEqual([
       { searchText: { contains: 'acme' } },
     ]);
-    expect(filterWhere({ view: 'active', q: '+91 98765' }).OR).toEqual([
+    expect(filterWhere({ q: '+91 98765' }).OR).toEqual([
       { searchText: { contains: '+91 98765' } },
       { searchText: { contains: '9198765' } },
     ]);
-    expect(filterWhere({ view: 'active' }).OR).toBeUndefined();
+    expect(filterWhere({}).OR).toBeUndefined();
   });
 });
 

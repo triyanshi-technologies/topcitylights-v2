@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
-import { findEditable, findVisible } from '../customers/customer-access.js';
+import { findVisible } from '../customers/customer-access.js';
 import { decodeCursor, encodeCursor } from '../customers/customer.schemas.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
 import {
@@ -67,7 +67,7 @@ export class CustomerProductsService {
    * All or nothing: an unknown id is a 404, an inactive product a 400.
    */
   async addMany(user: AuthUser, customerId: string, input: CustomerProductsAdd) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     const ids = [...new Set(input.productIds)];
     const products = await this.prisma.base.product.findMany({
       where: { id: { in: ids } },
@@ -104,7 +104,7 @@ export class CustomerProductsService {
 
   /** Adds the product, or changes the note of one already there. Inactive products can't be added. */
   async set(user: AuthUser, customerId: string, productId: string, input: CustomerProductInput) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     const product = await this.prisma.base.product.findUnique({
       where: { id: productId },
       select: { name: true, isActive: true },
@@ -127,7 +127,7 @@ export class CustomerProductsService {
   }
 
   async remove(user: AuthUser, customerId: string, productId: string) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     await this.prisma.tx(async (tx) => {
       const r = await tx.customerProduct.deleteMany({ where: { customerId, productId } });
       if (!r.count) throw productNotFound();

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
 import { AppError, ErrorCode } from '../common/errors.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
-import { findEditable, findVisible } from './customer-access.js';
+import { findVisible } from './customer-access.js';
 import { email, phone, text } from './customer.schemas.js';
 
 export const contactSchema = z.object({
@@ -40,7 +40,7 @@ export class CustomerContactsService {
 
   /** The first contact becomes the primary. */
   async add(user: AuthUser, customerId: string, input: ContactInput) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     const { isPrimary, ...data } = input;
     return this.prisma.tx(async (tx) => {
       const first =
@@ -61,7 +61,7 @@ export class CustomerContactsService {
     contactId: string,
     input: ContactUpdate,
   ) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     return this.prisma.tx(async (tx) => {
       await this.find(tx, customerId, contactId);
       if (input.isPrimary) await this.unsetPrimary(tx, customerId);
@@ -77,7 +77,7 @@ export class CustomerContactsService {
 
   /** Removing the primary promotes the oldest remaining contact. */
   async remove(user: AuthUser, customerId: string, contactId: string) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     await this.prisma.tx(async (tx) => {
       const c = await this.find(tx, customerId, contactId);
       await tx.customerContact.delete({ where: { id: contactId } });

@@ -5,7 +5,7 @@ import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { findEditable, findVisible } from './customer-access.js';
+import { findVisible } from './customer-access.js';
 
 const NOTE_KINDS = ['NOTE', 'CALL', 'MEETING', 'VISIT'] as const;
 const bigintId = z.string().regex(/^\d{1,18}$/);
@@ -68,7 +68,7 @@ export class CustomerTimelineService {
 
   /** A note, call, meeting or visit. Counts as activity on the customer. */
   async add(user: AuthUser, customerId: string, input: NoteInput) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     return this.prisma.tx(async (tx) => {
       const e = await tx.customerEvent.create({
         data: { customerId, actorId: user.id, ...input },
@@ -111,7 +111,7 @@ export class CustomerTimelineService {
     customerId: string,
     eventId: string,
   ) {
-    await findEditable(this.prisma, user, customerId);
+    await findVisible(this.prisma, user, customerId);
     const e = await this.prisma.base.customerEvent.findFirst({
       where: { id: BigInt(eventId), customerId, kind: { in: [...NOTE_KINDS] } },
       select: { actorId: true },

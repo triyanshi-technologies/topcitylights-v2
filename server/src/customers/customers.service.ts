@@ -9,10 +9,7 @@ import {
   customerNotFound,
   customerWhere,
   defaultTypeId,
-  findEditable,
   findVisible,
-  inScope,
-  invalidStatus,
   requireActiveUser,
   visibleWhere,
 } from './customer-access.js';
@@ -42,26 +39,23 @@ const LOOKUPS = {
   businessTypeId: 'BUSINESS_TYPE',
 } as const;
 
-const listSelect = (userId: string) =>
-  ({
-    id: true,
-    code: true,
-    name: true,
-    countryCode: true,
-    city: true,
-    status: true,
-    lastActivityAt: true,
-    createdAt: true,
-    codeNumber: true,
-    nameKey: true,
-    type: NAME,
-    grade: NAME,
-    owner: NAME,
-    contacts: { where: { isPrimary: true }, select: { name: true }, take: 1 },
-    stars: { where: { userId }, select: { userId: true } },
-  }) satisfies Prisma.CustomerSelect;
+const listSelect = {
+  id: true,
+  code: true,
+  name: true,
+  countryCode: true,
+  city: true,
+  lastActivityAt: true,
+  createdAt: true,
+  codeNumber: true,
+  nameKey: true,
+  type: NAME,
+  grade: NAME,
+  owner: NAME,
+  contacts: { where: { isPrimary: true }, select: { name: true }, take: 1 },
+} satisfies Prisma.CustomerSelect;
 type ListRow = Prisma.CustomerGetPayload<{
-  select: ReturnType<typeof listSelect>;
+  select: typeof listSelect;
 }>;
 
 /** The list row (spec §4.1). */
@@ -75,8 +69,6 @@ const toRow = (r: ListRow) => ({
   city: r.city,
   owner: r.owner,
   primaryContact: r.contacts[0] ?? null,
-  starred: r.stars.length > 0,
-  status: r.status,
   lastActivityAt: r.lastActivityAt,
   createdAt: r.createdAt,
 });
@@ -100,7 +92,7 @@ export class CustomersService {
       where: { AND: where },
       orderBy: sort.orderBy,
       take: q.limit + 1,
-      select: listSelect(user.id),
+      select: listSelect,
     });
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
@@ -121,18 +113,18 @@ export class CustomersService {
   }
 
   get(user: AuthUser, id: string) {
-    return this.detail(user.id, { AND: [{ id }, visibleWhere(user)] });
+    return this.detail({ AND: [{ id }, visibleWhere(user)] });
   }
 
-  /** Owner = creator, unless `ownerId` names another active user, which needs customer.transfer_pool. */
+  /** Owner = creator, unless `ownerId` names another active user, which needs customer.transfer. */
   async create(user: AuthUser, input: CustomerCreate) {
     const { ownerId = user.id, ...fields } = input;
     if (ownerId !== user.id) {
-      if (!hasPermission(user, 'customer.transfer_pool'))
+      if (!hasPermission(user, 'customer.transfer'))
         throw new AppError(
           403,
           ErrorCode.FORBIDDEN,
-          'Choosing another owner needs customer.transfer_pool',
+          'Choosing another owner needs customer.transfer',
         );
       await requireActiveUser(this.prisma, ownerId);
     }
@@ -152,11 +144,11 @@ export class CustomersService {
       return c;
     });
     // Not through get(): the creator may have handed it to someone outside their own scope.
-    return this.detail(user.id, { id });
+    return this.detail({ id });
   }
 
   async update(user: AuthUser, id: string, input: CustomerUpdate) {
-    await findEditable(this.prisma, user, id);
+    await findVisible(this.prisma, user, id);
     const prev = await this.prisma.base.customer.findUniqueOrThrow({
       where: { id },
       omit: OMIT,
@@ -168,13 +160,12 @@ export class CustomersService {
       );
       await this.checkLookups(data);
       await this.prisma.tx(async (tx) => {
-        // Guarded: a release, transfer or recycle since findEditable() wins.
+        // Guarded: a transfer out of the user's scope, or a delete, since findVisible() wins.
         const { count } = await tx.customer.updateMany({
-          where: { AND: [{ id, status: 'ACTIVE' }, inScope(user)] },
+          where: { AND: [{ id }, visibleWhere(user)] },
           data: data as Prisma.CustomerUncheckedUpdateManyInput,
         });
-        if (!count)
-          throw invalidStatus('The customer changed meanwhile; reload it');
+        if (!count) throw customerNotFound();
         await tx.customerEvent.create({
           data: {
             customerId: id,
@@ -185,26 +176,11 @@ export class CustomersService {
         });
       });
     }
-    return this.detail(user.id, { id });
+    return this.detail({ id });
   }
 
-  /** Personal favourites, idempotent. Not audited: the plain client. */
-  async star(user: AuthUser, id: string, starred: boolean) {
-    await findVisible(this.prisma, user, id);
-    if (starred)
-      await this.prisma.base.customerStar.createMany({
-        data: [{ userId: user.id, customerId: id }],
-        skipDuplicates: true,
-      });
-    else
-      await this.prisma.base.customerStar.deleteMany({
-        where: { userId: user.id, customerId: id },
-      });
-    return { starred };
-  }
-
-  /** The full record: contacts primary first, dropdown and user names, the caller's star. */
-  private async detail(userId: string, where: Prisma.CustomerWhereInput) {
+  /** The full record: contacts primary first, dropdown and user names. */
+  private async detail(where: Prisma.CustomerWhereInput) {
     const c = await this.prisma.base.customer.findFirst({
       where,
       omit: OMIT,
@@ -219,12 +195,10 @@ export class CustomersService {
           orderBy: [{ isPrimary: 'desc' }, { createdAt: 'asc' }],
           omit: { customerId: true },
         },
-        stars: { where: { userId }, select: { userId: true } },
       },
     });
     if (!c) throw customerNotFound();
-    const { stars, ...customer } = c;
-    return { ...customer, starred: stars.length > 0 };
+    return c;
   }
 
   /** Each dropdown id must be an active value of its own list: 400 INVALID_REFERENCE. */

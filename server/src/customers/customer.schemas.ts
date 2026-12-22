@@ -77,7 +77,6 @@ export type CustomerUpdate = z.infer<typeof customerUpdateSchema>;
 
 const optionalId = z.uuid().optional();
 export const customerFilterSchema = z.object({
-  view: z.enum(['active', 'pool', 'recycled', 'starred']).default('active'),
   /** 3+ characters: the shortest string a trigram index can use. */
   q: z.string().trim().min(3).max(100).optional(),
   typeId: optionalId,
@@ -98,12 +97,11 @@ export const customerListSchema = customerFilterSchema.extend({
 });
 export type CustomerFilter = z.infer<typeof customerFilterSchema>;
 export type CustomerListQuery = z.infer<typeof customerListSchema>;
-export type CustomerView = CustomerFilter['view'];
 
 /** Prisma's `contains` hands % and _ to LIKE as wildcards: escape them, and the escape character. */
 export const escapeLike = (s: string) => s.replace(/[\\%_]/g, '\\$&');
 
-/** Filters and search. The view and the data scope come from customer-access.ts. */
+/** Filters and search. The data scope comes from customer-access.ts. */
 export function filterWhere(f: CustomerFilter): Prisma.CustomerWhereInput {
   const where: Prisma.CustomerWhereInput = {
     typeId: f.typeId,

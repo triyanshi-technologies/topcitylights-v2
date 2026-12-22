@@ -108,20 +108,13 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         .$executeRaw`DELETE FROM customers WHERE id = ${id}::uuid`;
     });
 
-    it('ACTIVE needs an owner, POOL has none; one primary contact per customer', async () => {
+    it('every customer needs an owner; one primary contact per customer', async () => {
       expect(
         await failure(
           prisma.base
             .$executeRaw`INSERT INTO customers (id, name) VALUES (gen_random_uuid(), 'Db No Owner')`,
         ),
-      ).toBe('23514');
-      expect(
-        await failure(
-          prisma.base
-            .$executeRaw`INSERT INTO customers (id, name, status, owner_id)
-            VALUES (gen_random_uuid(), 'Db Owned Pool', 'POOL', ${adminId}::uuid)`,
-        ),
-      ).toBe('23514');
+      ).toBe('23502');
       const { id } = await insert('Db Primary');
       expect(
         await failure(
@@ -224,12 +217,10 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       expect(c).toMatchObject({
         code: preview,
         name: 'Acme Lighting',
-        status: 'ACTIVE',
         type: { name: 'Lead' },
         owner: { id: salesId },
         createdBy: { id: salesId },
         contacts: [],
-        starred: false,
       });
       for (const internal of [
         'codeNumber',
@@ -392,7 +383,7 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
     });
   });
 
-  describe('list, search, count, stars', () => {
+  describe('list, search, count', () => {
     let listerId: string;
     let lister: string;
     let mine: any[];
@@ -429,8 +420,6 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         city: null,
         owner: { id: listerId, name: 'lister' },
         primaryContact: null,
-        starred: false,
-        status: 'ACTIVE',
         lastActivityAt: expect.any(String),
         createdAt: expect.any(String),
       });
@@ -507,88 +496,14 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
         errorOf(await as(lister).get('/customers?cursor=abc').expect(400)),
       ).toBe('BAD_REQUEST');
     });
-
-    it('stars are personal and idempotent; the starred view lists them', async () => {
-      const c = mine[0];
-      for (let i = 0; i < 2; i++)
-        expect(
-          (await as(lister).put(`/customers/${c.id}/star`).expect(200)).body
-            .data,
-        ).toEqual({ starred: true });
-      expect(
-        (
-          await as(lister).get('/customers?view=starred').expect(200)
-        ).body.data.map((r: any) => r.id),
-      ).toEqual([c.id]);
-      expect(
-        (await as(lister).get(`/customers/${c.id}`)).body.data.starred,
-      ).toBe(true);
-      expect(
-        (await as(adminCookie).get(`/customers/${c.id}`)).body.data.starred,
-      ).toBe(false);
-      await as(lister).delete(`/customers/${c.id}/star`).expect(200);
-      expect(
-        (await as(lister).get('/customers?view=starred')).body.data,
-      ).toEqual([]);
-      expect(
-        errorOf(
-          await as(otherCookie).put(`/customers/${c.id}/star`).expect(404),
-        ),
-      ).toBe('CUSTOMER_NOT_FOUND');
-    });
-
-    it('the Recycle Box view needs customer.delete', async () => {
-      expect(
-        errorOf(
-          await as(viewerCookie).get('/customers?view=recycled').expect(403),
-        ),
-      ).toBe('FORBIDDEN');
-    });
   });
 
-  describe('pool, transfer, Recycle Box, bulk, purge', () => {
+  describe('transfer, delete, bulk', () => {
     const events = (customerId: string) =>
       prisma.base.customerEvent.findMany({
         where: { customerId },
         orderBy: { id: 'asc' },
       });
-
-    it('release: public and read-only until claimed; of two racing claims one wins', async () => {
-      const c = await create(salesCookie, { name: 'Pool Co' });
-      await as(salesCookie).post(`/customers/${c.id}/release`).expect(200);
-      expect(
-        (await as(otherCookie).get(`/customers/${c.id}`).expect(200)).body.data,
-      ).toMatchObject({ status: 'POOL', owner: null });
-      expect(
-        (
-          await as(otherCookie).get('/customers?view=pool&limit=100')
-        ).body.data.map((r: any) => r.id),
-      ).toContain(c.id);
-      expect(
-        errorOf(
-          await as(salesCookie)
-            .patch(`/customers/${c.id}`, { city: 'X' })
-            .expect(409),
-        ),
-      ).toBe('INVALID_STATUS');
-
-      const [a, b] = await Promise.all([
-        as(salesCookie).post(`/customers/${c.id}/claim`),
-        as(otherCookie).post(`/customers/${c.id}/claim`),
-      ]);
-      expect([a.status, b.status].sort((x, y) => x - y)).toEqual([200, 409]);
-      expect(errorOf(a.status === 409 ? a : b)).toBe('ALREADY_CLAIMED');
-      expect((a.status === 200 ? a : b).body.data).toMatchObject({
-        status: 'ACTIVE',
-      });
-      const timeline = await events(c.id);
-      expect(timeline.map((e: any) => e.kind)).toEqual([
-        'CREATED',
-        'RELEASED',
-        'CLAIMED',
-      ]);
-      expect(timeline[1].meta).toEqual({ fromOwnerId: salesId });
-    });
 
     it('transfer: to an active user, on the timeline; the old owner loses sight', async () => {
       const c = await create(salesCookie, { name: 'Transfer Co' });
@@ -622,79 +537,41 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toBe('FORBIDDEN');
     });
 
-    it('Recycle Box: delete moves it there; restore gives it back to its owner or, if they left, to the pool', async () => {
-      const c = await create(salesCookie, { name: 'Recycle Co' });
+    it('delete is permanent: customer.delete in scope; contacts and timeline cascade; the event log keeps the row', async () => {
+      await createUser('manager@topcity.test', roles.Manager!.id);
+      const manager = await login('manager@topcity.test', 'user-password');
+      const c = await create(salesCookie, { name: 'Delete Co' });
+      await as(salesCookie)
+        .post(`/customers/${c.id}/contacts`, { name: 'Del Contact' })
+        .expect(201);
       expect(
         errorOf(await as(salesCookie).delete(`/customers/${c.id}`).expect(403)),
       ).toBe('FORBIDDEN');
+      // A manager without a department sees only their own customers: out of scope is a 404.
+      expect(
+        errorOf(await as(manager).delete(`/customers/${c.id}`).expect(404)),
+      ).toBe('CUSTOMER_NOT_FOUND');
       await as(adminCookie).delete(`/customers/${c.id}`).expect(200);
       await as(salesCookie).get(`/customers/${c.id}`).expect(404);
+      await as(adminCookie).delete(`/customers/${c.id}`).expect(404);
       expect(
-        (
-          await as(adminCookie).get('/customers?view=recycled&limit=100')
-        ).body.data.map((r: any) => r.id),
-      ).toContain(c.id);
-      await as(adminCookie).post(`/customers/${c.id}/restore`).expect(200);
-      expect(
-        (await as(salesCookie).get(`/customers/${c.id}`).expect(200)).body.data,
-      ).toMatchObject({ status: 'ACTIVE', owner: { id: salesId } });
-
-      const leaverId = await createUser(
-        'leaver@topcity.test',
-        roles.Salesperson!.id,
-      );
-      const d = await create(adminCookie, {
-        name: 'Leaver Co',
-        ownerId: leaverId,
-      });
-      await as(adminCookie).delete(`/customers/${d.id}`).expect(200);
-      await prisma.base.user.update({
-        where: { id: leaverId },
-        data: { status: 'DISABLED' },
-      });
-      await as(adminCookie).post(`/customers/${d.id}/restore`).expect(200);
-      expect(
-        (await as(adminCookie).get(`/customers/${d.id}`)).body.data,
-      ).toMatchObject({ status: 'POOL', owner: null });
-      expect((await events(d.id)).map((e: any) => [e.kind, e.meta])).toEqual([
-        ['CREATED', null],
-        ['RECYCLED', null],
-        ['RESTORED', { to: 'POOL' }],
-      ]);
-      expect(
-        errorOf(
-          await as(adminCookie).post(`/customers/${d.id}/restore`).expect(409),
-        ),
-      ).toBe('INVALID_STATUS');
-    });
-
-    it('delete forever: Recycle Box only, data scope ALL only', async () => {
-      await createUser('manager@topcity.test', roles.Manager!.id);
-      const manager = await login('manager@topcity.test', 'user-password');
-      const c = await create(manager, { name: 'Forever Co' });
-      expect(
-        errorOf(
-          await as(adminCookie)
-            .delete(`/customers/${c.id}/permanent`)
-            .expect(409),
-        ),
-      ).toBe('INVALID_STATUS');
-      await as(manager).delete(`/customers/${c.id}`).expect(200);
-      expect(
-        errorOf(
-          await as(manager).delete(`/customers/${c.id}/permanent`).expect(403),
-        ),
-      ).toBe('FORBIDDEN');
-      await as(adminCookie).delete(`/customers/${c.id}/permanent`).expect(200);
-      expect(
-        await prisma.base.customer.findUnique({ where: { id: c.id } }),
-      ).toBeNull();
+        await prisma.base.customerContact.count({
+          where: { customerId: c.id },
+        }),
+      ).toBe(0);
       expect(
         await prisma.base.customerEvent.count({ where: { customerId: c.id } }),
       ).toBe(0);
+      expect(
+        await lastAudit({
+          entity: 'customers',
+          entityId: c.id,
+          action: 'DELETE',
+        }),
+      ).toMatchObject({ actorId: adminId, before: { name: 'Delete Co' } });
     });
 
-    it('bulk: out-of-scope and wrong-status ids are skipped; each action keeps its permission', async () => {
+    it('bulk: out-of-scope ids are skipped; each action keeps its permission', async () => {
       const a = await create(salesCookie, { name: 'Bulk A' });
       const b = await create(salesCookie, { name: 'Bulk B' });
       const theirs = await create(otherCookie, { name: 'Bulk C' });
@@ -703,80 +580,38 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       expect(
         (
           await bulk(salesCookie, {
-            action: 'release',
-            ids: [a.id, b.id, theirs.id],
+            action: 'transfer',
+            ids: [a.id, theirs.id],
+            ownerId: otherId,
           }).expect(200)
         ).body.data,
-      ).toEqual({ done: 2, skipped: 1 });
-      expect(
-        (
-          await bulk(salesCookie, { action: 'release', ids: [a.id] }).expect(
-            200,
-          )
-        ).body.data,
-      ).toEqual({ done: 0, skipped: 1 });
+      ).toEqual({ done: 1, skipped: 1 });
       expect(
         errorOf(
-          await bulk(salesCookie, {
-            action: 'recycle',
-            ids: [theirs.id],
-          }).expect(403),
+          await bulk(salesCookie, { action: 'delete', ids: [b.id] }).expect(
+            403,
+          ),
         ),
       ).toBe('FORBIDDEN');
       expect(
         errorOf(
-          await bulk(adminCookie, {
-            action: 'transfer',
-            ids: [theirs.id],
-          }).expect(400),
+          await bulk(adminCookie, { action: 'transfer', ids: [b.id] }).expect(
+            400,
+          ),
         ),
       ).toBe('VALIDATION_ERROR');
       expect(
         (
           await bulk(adminCookie, {
-            action: 'transfer',
-            ids: [theirs.id],
-            ownerId: salesId,
+            action: 'delete',
+            ids: [a.id, b.id, theirs.id],
           }).expect(200)
         ).body.data,
-      ).toEqual({ done: 1, skipped: 0 });
-    });
-
-    it('the daily purge deletes Recycle Box customers past the retention, nothing else', async () => {
-      const { CustomerPurgeJob } =
-        await import('../src/customers/customer-purge.job.js');
-      const job = app.get(CustomerPurgeJob);
-      const old = await create(adminCookie, { name: 'Purge Old' });
-      const recent = await create(adminCookie, { name: 'Purge Recent' });
-      await as(adminCookie)
-        .post('/customers/bulk', {
-          action: 'recycle',
-          ids: [old.id, recent.id],
-        })
-        .expect(200);
-      await prisma.base
-        .$executeRaw`UPDATE customers SET status_changed_at = now() - interval '31 days' WHERE id = ${old.id}::uuid`;
-      await as(adminCookie)
-        .patch('/settings', { recycleRetentionDays: 60 })
-        .expect(200);
-      expect(await job.run()).toBe(0);
-      await as(adminCookie)
-        .patch('/settings', { recycleRetentionDays: 30 })
-        .expect(200);
-      expect(await job.run()).toBe(1);
+      ).toEqual({ done: 3, skipped: 0 });
       expect(
-        await prisma.base.customer.findUnique({ where: { id: old.id } }),
-      ).toBeNull();
-      expect(
-        await prisma.base.customer.findUnique({ where: { id: recent.id } }),
-      ).not.toBeNull();
-      expect(
-        await lastAudit({
-          entity: 'customers',
-          entityId: old.id,
-          action: 'DELETE',
-        }),
-      ).toMatchObject({ actorType: 'SYSTEM' });
+        (await bulk(adminCookie, { action: 'delete', ids: [a.id] }).expect(200))
+          .body.data,
+      ).toEqual({ done: 0, skipped: 1 });
     });
   });
 

@@ -105,7 +105,7 @@ describe('buildImport', () => {
     ]);
   });
 
-  it("owner_email may name someone else with customer.transfer_pool; the export's injection guard is undone", () => {
+  it("owner_email may name someone else with customer.transfer; the export's injection guard is undone", () => {
     const { rows, errors } = buildImport(
       csv("name,owner_email\n'=SUM(1),other@x.test\n").records,
       { ...refs, canAssign: true },

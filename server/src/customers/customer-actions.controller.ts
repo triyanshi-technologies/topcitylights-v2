@@ -1,3 +1,4 @@
+import { ApiCookieAuth } from '@nestjs/swagger';
 import {
   Body,
   Controller,
@@ -7,7 +8,6 @@ import {
   Post,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
-import { ApiCookieAuth } from '@nestjs/swagger';
 import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
 import { RequirePermission } from '../rbac/permission.policy.js';
@@ -16,17 +16,13 @@ import {
   bulkSchema,
   CustomerStateService,
   transferSchema,
+  type BulkInput,
 } from './customer-state.service.js';
-import type { BulkInput } from './customer-state.service.js';
-import { CustomersService } from './customers.service.js';
 
 @ApiCookieAuth()
 @Controller('customers')
 export class CustomerActionsController {
-  constructor(
-    private readonly state: CustomerStateService,
-    private readonly customers: CustomersService,
-  ) {}
+  constructor(private readonly state: CustomerStateService) {}
 
   /** Each action checks its own permission (403); the route only needs a customer user. */
   @Post('bulk')
@@ -41,7 +37,7 @@ export class CustomerActionsController {
 
   @Post(':id/transfer')
   @HttpCode(200)
-  @RequirePermission('customer.transfer_pool')
+  @RequirePermission('customer.transfer')
   async transfer(
     @Param('id', { schema: idParam }) id: string,
     @Body({ schema: transferSchema }) body: z.infer<typeof transferSchema>,
@@ -50,54 +46,13 @@ export class CustomerActionsController {
     await this.state.one(user, 'transfer', id, body.ownerId);
   }
 
-  @Post(':id/release')
-  @HttpCode(200)
-  @RequirePermission('customer.transfer_pool')
-  async release(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.state.one(user, 'release', id);
-  }
-
-  /** Returns the customer, now the caller's. */
-  @Post(':id/claim')
-  @HttpCode(200)
-  @RequirePermission('customer.update')
-  async claim(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.state.claim(user, id);
-    return this.customers.get(user, id);
-  }
-
-  /** To the Recycle Box. */
+  /** Permanent: there is no recycle box. */
   @Delete(':id')
   @RequirePermission('customer.delete')
-  async recycle(
+  async remove(
     @Param('id', { schema: idParam }) id: string,
     @CurrentUser() user: AuthUser,
   ) {
-    await this.state.one(user, 'recycle', id);
-  }
-
-  @Post(':id/restore')
-  @HttpCode(200)
-  @RequirePermission('customer.delete')
-  async restore(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.state.one(user, 'restore', id);
-  }
-
-  @Delete(':id/permanent')
-  @RequirePermission('customer.delete')
-  async destroy(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    await this.state.destroy(user, id);
+    await this.state.one(user, 'delete', id);
   }
 }

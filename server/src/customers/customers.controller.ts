@@ -1,12 +1,10 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
   Param,
   Patch,
   Post,
-  Put,
   Query,
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
@@ -78,23 +76,5 @@ export class CustomersController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.customers.update(user, id, body);
-  }
-
-  @Put(':id/star')
-  @RequirePermission('customer.read')
-  star(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.customers.star(user, id, true);
-  }
-
-  @Delete(':id/star')
-  @RequirePermission('customer.read')
-  unstar(
-    @Param('id', { schema: idParam }) id: string,
-    @CurrentUser() user: AuthUser,
-  ) {
-    return this.customers.star(user, id, false);
   }
 }
