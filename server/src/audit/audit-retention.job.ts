@@ -7,7 +7,7 @@ export const AUDIT_RETAIN_MONTHS = 12;
 /**
  * Keeps audit_log at one year: creates upcoming monthly partitions and drops
  * those older than AUDIT_RETAIN_MONTHS (see audit_maintain() in the init migration).
- * ponytail: runs on every instance; harmless (idempotent DDL), add @nestjs/locks if it ever contends.
+ * Known limit: runs on every instance; harmless (idempotent DDL), add @nestjs/locks if it ever contends.
  */
 @Injectable()
 export class AuditRetentionJob implements OnApplicationBootstrap {

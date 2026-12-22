@@ -46,7 +46,7 @@ export class CustomerActionsController {
     await this.state.one(user, 'transfer', id, body.ownerId);
   }
 
-  /** Permanent: there is no recycle box. */
+  /** Deletes the customer for good, with its contacts, timeline and product links. */
   @Delete(':id')
   @RequirePermission('customer.delete')
   async remove(

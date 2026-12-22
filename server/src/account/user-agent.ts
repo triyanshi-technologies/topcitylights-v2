@@ -29,7 +29,7 @@ const SYSTEMS: [RegExp, (m: RegExpMatchArray) => string][] = [
 
 /**
  * "Chrome 131" on "Windows", for login history and device lists. Best effort: the raw
- * user-agent is stored next to it. ponytail: covers the major browsers; use a UA library
+ * user-agent is stored next to it. Known limit: covers the major browsers; use a UA library
  * (or client hints) if exact versions or rare browsers ever matter.
  */
 export function parseUserAgent(ua: string | null | undefined): DeviceInfo {

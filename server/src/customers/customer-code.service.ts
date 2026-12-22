@@ -36,7 +36,7 @@ export class CustomerCodeService {
         );
       if (nextNumber > current) {
         // greatest(): inserts since the check above can't be pushed back into reuse.
-        // ponytail: not atomic with a concurrent nextval(); the window is one round trip on an admin action.
+        // Known limit: not atomic with a concurrent nextval(); the window is one round trip on an admin action.
         await this.prisma.base.$queryRaw`
           SELECT setval('customer_code_seq',
             greatest(${nextNumber}::bigint,

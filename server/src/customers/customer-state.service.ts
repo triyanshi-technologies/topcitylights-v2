@@ -80,7 +80,7 @@ export class CustomerStateService {
     await requireActiveUser(this.prisma, ownerId);
     const now = new Date();
     return this.prisma.tx(async (tx) => {
-      // ponytail: the previous owners are read just before the update; a change in between
+      // Known limit: the previous owners are read just before the update; a change in between
       // only skews the timeline's "from". Lock the rows if that ever matters.
       const before = await tx.customer.findMany({
         where: mine,

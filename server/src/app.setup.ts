@@ -6,7 +6,7 @@ import { requestContextMiddleware } from './common/request-context.js';
 export function configureApp(app: NestExpressApplication, webOrigin: string) {
   // First: every response, refused ones included, carries X-Request-Id.
   app.use(requestContextMiddleware);
-  // ponytail: one proxy hop (Cloud Run / a load balancer); adjust to the real number of hops.
+  // Known limit: one proxy hop (Cloud Run / a load balancer); adjust to the real number of hops.
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.enableCors({ origin: [webOrigin], credentials: true });
