@@ -23,22 +23,27 @@ import { DEVICE_ICONS, deviceName, locationLabel, SESSIONS_KEY, type Session } f
 import { api } from '@/lib/api'
 import { formatDateTime, formatRelative } from '@/lib/format'
 
-export function DevicesTab() {
+/** The signed-in user's devices, or with `userId` another user's (admins with user.manage). */
+export function DevicesTab({ userId }: { userId?: string } = {}) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [confirmAll, setConfirmAll] = useState(false)
-  const sessions = useQuery({ queryKey: SESSIONS_KEY, queryFn: ({ signal }) => api.get<Session[]>('/me/sessions', signal) })
+  const base = userId ? `/users/${userId}` : '/me'
+  const key = userId ? ['users', userId, 'sessions'] : SESSIONS_KEY
+  // An admin looking at someone else has no "this device": every session is one they may end.
+  const all = !!userId
+  const sessions = useQuery({ queryKey: key, queryFn: ({ signal }) => api.get<Session[]>(`${base}/sessions`, signal) })
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: SESSIONS_KEY })
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
   const revoke = useMutation({
-    mutationFn: (id: string) => api.delete(`/me/sessions/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => api.delete(`${base}/sessions/${encodeURIComponent(id)}`),
     onSuccess: () => {
       toast.success(t('account.deviceSignedOut'))
       return refresh()
     },
   })
   const revokeAll = useMutation({
-    mutationFn: () => api.delete<{ revoked: number }>('/me/sessions'),
+    mutationFn: () => api.delete<{ revoked: number }>(`${base}/sessions`),
     onSuccess: ({ revoked }) => {
       setConfirmAll(false)
       toast.success(t('account.otherDevicesSignedOut', { count: revoked }))
@@ -52,12 +57,12 @@ export function DevicesTab() {
     <Card>
       <CardHeader>
         <CardTitle>{t('account.devicesTitle')}</CardTitle>
-        <CardDescription>{t('account.devicesDescription')}</CardDescription>
+        <CardDescription>{all ? t('account.userDevicesDescription') : t('account.devicesDescription')}</CardDescription>
         {others > 0 && (
           <CardAction>
             <Button variant="outline" onClick={() => setConfirmAll(true)}>
               <LogOutIcon data-icon="inline-start" />
-              {t('account.signOutOthers')}
+              {all ? t('account.signOutAll') : t('account.signOutOthers')}
             </Button>
           </CardAction>
         )}
@@ -119,8 +124,10 @@ export function DevicesTab() {
       <AlertDialog open={confirmAll} onOpenChange={setConfirmAll}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t('account.signOutOthersTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('account.signOutOthersDescription', { count: others })}</AlertDialogDescription>
+            <AlertDialogTitle>{all ? t('account.signOutAllTitle') : t('account.signOutOthersTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {all ? t('account.signOutAllDescription', { count: others }) : t('account.signOutOthersDescription', { count: others })}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t('common.cancel')}</AlertDialogCancel>
@@ -133,7 +140,7 @@ export function DevicesTab() {
               }}
             >
               {revokeAll.isPending && <Spinner data-icon="inline-start" />}
-              {t('account.signOutOthers')}
+              {all ? t('account.signOutAll') : t('account.signOutOthers')}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

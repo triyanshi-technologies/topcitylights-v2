@@ -73,7 +73,6 @@ export function UserMenu() {
           {user.name && <span className="truncate text-xs text-muted-foreground">{user.email}</span>}
           <span className="flex flex-wrap gap-1 pt-1">
             <Badge variant="secondary">{user.role.name}</Badge>
-            {user.department && <Badge variant="outline">{user.department.name}</Badge>}
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

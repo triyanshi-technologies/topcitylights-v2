@@ -74,7 +74,6 @@ export function ProfileTab() {
                   <span className="truncate font-medium">{user.email}</span>
                   <span className="flex flex-wrap gap-1">
                     <Badge variant="secondary">{user.role.name}</Badge>
-                    {user.department && <Badge variant="outline">{user.department.name}</Badge>}
                   </span>
                 </div>
               </div>

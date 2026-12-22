@@ -10,15 +10,19 @@ import { formatDateTime } from '@/lib/format'
 import { usePaged } from '@/lib/paged'
 import { cn } from '@/lib/utils'
 
-export function LoginHistoryTab() {
+/** The signed-in user's sign-ins, or with `userId` another user's (admins with user.manage). */
+export function LoginHistoryTab({ userId }: { userId?: string } = {}) {
   const { t } = useTranslation()
-  const logins = usePaged<LoginEvent>(LOGINS_KEY, '/me/logins?limit=20')
+  const logins = usePaged<LoginEvent>(
+    userId ? ['users', userId, 'logins'] : LOGINS_KEY,
+    `${userId ? `/users/${userId}` : '/me'}/logins?limit=20`,
+  )
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>{t('account.loginsTitle')}</CardTitle>
-        <CardDescription>{t('account.loginsDescription')}</CardDescription>
+        <CardDescription>{userId ? t('account.userLoginsDescription') : t('account.loginsDescription')}</CardDescription>
       </CardHeader>
       <CardContent>
         {logins.isPending ? (

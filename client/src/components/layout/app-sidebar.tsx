@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { LayoutDashboardIcon, ContactRoundIcon, PackageIcon, SettingsIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
+import { LayoutDashboardIcon, ContactRoundIcon, FileClockIcon, PackageIcon, SettingsIcon, UsersRoundIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useMatch } from 'react-router'
 import {
@@ -27,6 +27,8 @@ const NAV: NavItem[] = [
   { to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon },
   { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, permission: 'customer.read' },
   { to: '/products', label: 'nav.products', icon: PackageIcon },
+  { to: '/team', label: 'nav.team', icon: UsersRoundIcon, permission: ['user.manage', 'role.manage'] },
+  { to: '/audit', label: 'nav.audit', icon: FileClockIcon, permission: 'audit.view' },
   { to: '/settings', label: 'nav.settings', icon: SettingsIcon, permission: 'settings.manage' },
 ]
 

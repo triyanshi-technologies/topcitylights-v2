@@ -18,7 +18,6 @@ export type Permission =
   | 'product.manage'
   | 'user.manage'
   | 'role.manage'
-  | 'department.manage'
   | 'settings.manage'
   | 'audit.view'
 
@@ -28,9 +27,7 @@ export interface Me {
   name: string | null
   phone: string | null
   avatarUrl: string | null
-  departmentId: string | null
-  department: { id: string; name: string } | null
-  role: { id: string; name: string; dataScope: 'OWN' | 'DEPT' | 'DEPT_TREE' | 'ALL' }
+  role: { id: string; name: string; dataScope: 'OWN' | 'ALL' }
   permissions: Permission[]
   mfaEnabled: boolean
   /** The previous completed sign-in; null on the first one. */
