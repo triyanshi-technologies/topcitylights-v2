@@ -12,12 +12,10 @@ export const createUserSchema = z.object({
   email,
   name: z.string().trim().min(1).max(100),
   roleId: z.uuid(),
-  departmentId: z.uuid().nullable().default(null),
 });
 export const updateUserSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   roleId: z.uuid().optional(),
-  departmentId: z.uuid().nullable().optional(),
 });
 
 const listSelect = {
@@ -25,7 +23,6 @@ const listSelect = {
   email: true,
   name: true,
   status: true,
-  departmentId: true,
   lastLoginAt: true,
   createdAt: true,
   googleSub: true,
@@ -61,7 +58,7 @@ export class UsersService {
 
   /** Creates an INVITED user and emails the invite. `inviteSent: false` means the admin should resend. */
   async create(input: z.infer<typeof createUserSchema>, by: AuthUser) {
-    await this.checkRefs(input.roleId, input.departmentId);
+    await this.checkRole(input.roleId);
     const user = await this.prisma.db.user.create({
       data: { ...input, status: 'INVITED' },
       select: { id: true, email: true, name: true, status: true },
@@ -72,7 +69,7 @@ export class UsersService {
 
   async update(id: string, input: z.infer<typeof updateUserSchema>) {
     await this.find(id);
-    await this.checkRefs(input.roleId, input.departmentId);
+    await this.checkRole(input.roleId);
     return this.prisma.tx(async (tx) => {
       await lockAdminChanges(tx);
       const user = await tx.user.update({
@@ -142,32 +139,16 @@ export class UsersService {
     return user;
   }
 
-  /** 400 (not a FK 409) for a role or department that doesn't exist. */
-  private async checkRefs(roleId?: string, departmentId?: string | null) {
-    const [role, dept] = await Promise.all([
-      roleId
-        ? this.prisma.base.role.findUnique({
-            where: { id: roleId },
-            select: { id: true },
-          })
-        : true,
-      departmentId
-        ? this.prisma.base.department.findUnique({
-            where: { id: departmentId },
-            select: { id: true },
-          })
-        : true,
-    ]);
+  /** 400 (not a FK 409) for a role that doesn't exist. */
+  private async checkRole(roleId?: string) {
+    if (!roleId) return;
+    const role = await this.prisma.base.role.findUnique({
+      where: { id: roleId },
+      select: { id: true },
+    });
     if (!role)
       throw new AppError(400, ErrorCode.INVALID_REFERENCE, 'Role not found', [
         { field: 'roleId', message: 'Role not found' },
       ]);
-    if (!dept)
-      throw new AppError(
-        400,
-        ErrorCode.INVALID_REFERENCE,
-        'Department not found',
-        [{ field: 'departmentId', message: 'Department not found' }],
-      );
   }
 }

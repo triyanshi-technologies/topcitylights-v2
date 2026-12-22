@@ -9,7 +9,7 @@ export const roleSchema = z.object({
   name: z.string().trim().min(1).max(60),
   description: z.string().trim().max(300).default(''),
   permissions: z.array(z.string()).max(100),
-  dataScope: z.enum(['OWN', 'DEPT', 'DEPT_TREE', 'ALL']),
+  dataScope: z.enum(['OWN', 'ALL']),
 });
 export const roleUpdateSchema = roleSchema.partial();
 export const cloneSchema = z.object({ name: z.string().trim().min(1).max(60).optional() });

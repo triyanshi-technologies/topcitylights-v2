@@ -254,7 +254,6 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
         email: 'sam@topcity.test',
         phone: null,
         avatarUrl: null,
-        department: null,
         role: { name: 'Salesperson' },
         mfaEnabled: false,
       });

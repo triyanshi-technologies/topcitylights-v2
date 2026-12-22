@@ -13,7 +13,7 @@ export const PERMISSION_GROUPS = {
   ],
   mail: ['mail.send', 'mail.read_others', 'mail.settings.manage'],
   product: ['product.manage'],
-  admin: ['user.manage', 'role.manage', 'department.manage', 'settings.manage', 'audit.view'],
+  admin: ['user.manage', 'role.manage', 'settings.manage', 'audit.view'],
 } as const;
 
 export type Permission = (typeof PERMISSION_GROUPS)[keyof typeof PERMISSION_GROUPS][number];
@@ -34,8 +34,8 @@ export const BUILT_IN_ROLES: readonly BuiltInRole[] = [
   { name: 'Admin', description: 'Full access to everything', dataScope: 'ALL', permissions: PERMISSIONS },
   {
     name: 'Manager',
-    description: "Manages customers of their department and the departments below it",
-    dataScope: 'DEPT_TREE',
+    description: 'Manages every customer',
+    dataScope: 'ALL',
     permissions: [...PERMISSION_GROUPS.customer, 'mail.send', 'mail.read_others'],
   },
   {

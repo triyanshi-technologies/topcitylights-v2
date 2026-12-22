@@ -12,7 +12,6 @@ import { ApiResponseInterceptor } from './common/api-response.js';
 import { HttpErrorFilter } from './common/http-error.filter.js';
 import { validateEnv, type Env } from './config/env.js';
 import { CustomersModule } from './customers/customers.module.js';
-import { DepartmentsModule } from './departments/departments.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
@@ -70,7 +69,7 @@ import { UsersModule } from './users/users.module.js';
     AuthorizationModule.forRoot(),
     ScheduleModule.forRoot(),
     // Only applied where ThrottlerGuard is used (the auth routes).
-    // ponytail: in-memory counters, per instance; move to Redis storage when running more than one API instance.
+    // Known limit: in-memory counters, per instance; move to Redis storage when running more than one API instance.
     ThrottlerModule.forRoot({
       errorMessage: 'Too many requests. Try again in a minute.',
       throttlers: [
@@ -90,7 +89,6 @@ import { UsersModule } from './users/users.module.js';
     AuditModule,
     AuthModule,
     RbacModule,
-    DepartmentsModule,
     UsersModule,
     SettingsModule,
     AccountModule,

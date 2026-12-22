@@ -161,7 +161,7 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
         .post('/roles', {
           name: 'Senior sales',
           permissions: ['customer.read', 'customer.export'],
-          dataScope: 'DEPT',
+          dataScope: 'ALL',
         })
         .expect(201);
     });
@@ -222,16 +222,16 @@ describe.skipIf(!TEST_DB)('Phase 1 foundation (e2e)', () => {
 
   describe('event log', () => {
     it('a change through the API is logged with its actor, request and changed fields only', async () => {
-      const dept = await as(adminCookie)
-        .post('/departments', { name: 'Export' })
+      const role = await as(adminCookie)
+        .post('/roles', { name: 'Export', permissions: [], dataScope: 'OWN' })
         .expect(201);
       await as(adminCookie)
-        .patch(`/departments/${dept.body.data.id}`, { name: 'Export sales' })
+        .patch(`/roles/${role.body.data.id}`, { name: 'Export sales' })
         .set('x-request-id', 'e2e-req-1')
         .expect(200);
       const row = await lastAudit({
-        entity: 'departments',
-        entityId: dept.body.data.id,
+        entity: 'roles',
+        entityId: role.body.data.id,
         action: 'UPDATE',
       });
       expect(row).toMatchObject({

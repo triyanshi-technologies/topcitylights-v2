@@ -547,10 +547,8 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       expect(
         errorOf(await as(salesCookie).delete(`/customers/${c.id}`).expect(403)),
       ).toBe('FORBIDDEN');
-      // A manager without a department sees only their own customers: out of scope is a 404.
-      expect(
-        errorOf(await as(manager).delete(`/customers/${c.id}`).expect(404)),
-      ).toBe('CUSTOMER_NOT_FOUND');
+      // A manager sees every customer (data scope ALL).
+      await as(manager).get(`/customers/${c.id}`).expect(200);
       await as(adminCookie).delete(`/customers/${c.id}`).expect(200);
       await as(salesCookie).get(`/customers/${c.id}`).expect(404);
       await as(adminCookie).delete(`/customers/${c.id}`).expect(404);
@@ -1006,17 +1004,17 @@ describe.skipIf(!TEST_DB)('Phase 3 (e2e)', () => {
       ).toHaveLength(2);
     });
 
-    it('needs customer.export; a manager exports only their own scope', async () => {
+    it("needs customer.export; a manager exports everyone's customers", async () => {
       expect(
         errorOf(await as(salesCookie).get('/customers/export').expect(403)),
       ).toBe('FORBIDDEN');
       const manager = await login('manager@topcity.test', 'user-password');
-      // The manager has no department, so their scope falls back to their own customers: none left.
-      expect(
-        (await as(manager).get('/customers/export').expect(200)).text
-          .trim()
-          .split('\r\n'),
-      ).toHaveLength(1);
+      const lines = (
+        await as(manager).get('/customers/export').expect(200)
+      ).text
+        .trim()
+        .split('\r\n');
+      expect(lines.length).toBeGreaterThan(1);
     });
   });
 });

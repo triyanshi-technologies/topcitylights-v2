@@ -17,8 +17,6 @@ enum UserStatus {
 
 enum DataScope {
   OWN
-  DEPT
-  DEPT_TREE
   ALL
 }
 
@@ -53,23 +51,21 @@ enum CustomerEventKind {
 }
 
 model User {
-  id           String      @id @default(uuid()) @db.Uuid
+  id           String     @id @default(uuid()) @db.Uuid
   /// Always trimmed + lowercased by the API.
-  email        String      @unique
+  email        String     @unique
   name         String
   /// Read only by UsersRepository. Never returned, never audited.
-  passwordHash String?     @map("password_hash")
-  googleSub    String?     @unique @map("google_sub")
+  passwordHash String?    @map("password_hash")
+  googleSub    String?    @unique @map("google_sub")
   phone        String?
-  avatarUrl    String?     @map("avatar_url")
-  roleId       String      @map("role_id") @db.Uuid
-  role         Role        @relation(fields: [roleId], references: [id], onDelete: Restrict)
-  departmentId String?     @map("department_id") @db.Uuid
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
-  status       UserStatus  @default(INVITED)
-  lastLoginAt  DateTime?   @map("last_login_at") @db.Timestamptz
-  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  avatarUrl    String?    @map("avatar_url")
+  roleId       String     @map("role_id") @db.Uuid
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  status       UserStatus @default(INVITED)
+  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz
+  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   invites     Invite[]
   loginEvents LoginEvent[]
@@ -83,7 +79,6 @@ model User {
   driveConnections DriveConnection[]
 
   @@index([roleId])
-  @@index([departmentId])
   @@map("users")
 }
 
@@ -101,20 +96,6 @@ model Role {
   users       User[]
 
   @@map("roles")
-}
-
-model Department {
-  id        String       @id @default(uuid()) @db.Uuid
-  name      String
-  parentId  String?      @map("parent_id") @db.Uuid
-  parent    Department?  @relation("DepartmentTree", fields: [parentId], references: [id], onDelete: Restrict)
-  children  Department[] @relation("DepartmentTree")
-  users     User[]
-  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-
-  @@index([parentId])
-  @@map("departments")
 }
 
 /// @nestjs/authentication SessionStore. id = SHA-256 of the cookie token.

@@ -24,7 +24,6 @@ function setup(
     base: {
       user: { findUnique: vi.fn().mockResolvedValue(user) },
       role: { findUnique: vi.fn().mockResolvedValue({ id: 'r' }) },
-      department: { findUnique: vi.fn().mockResolvedValue({ id: 'd' }) },
     },
     db: {
       user: {
@@ -54,7 +53,7 @@ describe('UsersService', () => {
   it('creates an INVITED user and emails the invite', async () => {
     const { svc, prisma, invites } = setup();
     const out = await svc.create(
-      { email: 'n@x.io', name: 'N', roleId: 'r', departmentId: null },
+      { email: 'n@x.io', name: 'N', roleId: 'r' },
       admin,
     );
     expect(prisma.db.user.create.mock.calls[0][0].data.status).toBe('INVITED');
@@ -69,10 +68,7 @@ describe('UsersService', () => {
     const { svc, prisma } = setup();
     prisma.base.role.findUnique.mockResolvedValue(null);
     await expect(
-      svc.create(
-        { email: 'n@x.io', name: 'N', roleId: 'r', departmentId: null },
-        admin,
-      ),
+      svc.create({ email: 'n@x.io', name: 'N', roleId: 'r' }, admin),
     ).rejects.toMatchObject({ status: 400, errorCode: 'INVALID_REFERENCE' });
   });
 

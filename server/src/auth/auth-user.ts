@@ -6,7 +6,6 @@ export interface AuthUser {
   email: string;
   name: string;
   status: UserStatus;
-  departmentId: string | null;
   role: {
     id: string;
     name: string;
@@ -14,8 +13,6 @@ export interface AuthUser {
     permissions: string[];
     dataScope: DataScope;
   };
-  /** Departments the user's data scope covers: [] for OWN and ALL. */
-  scopeDepartmentIds: string[];
 }
 
 declare module '@nestjs/authentication' {

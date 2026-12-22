@@ -8,9 +8,7 @@ const user = (permissions: string[], status: AuthUser['status'] = 'ACTIVE'): Aut
   email: 'a@b.c',
   name: 'A',
   status,
-  departmentId: null,
   role: { id: 'r', name: 'R', isSystem: false, permissions, dataScope: 'OWN' },
-  scopeDepartmentIds: [],
 });
 
 describe('PermissionPolicy', () => {

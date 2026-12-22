@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { PasswordResetAccount } from '@nestjs/authentication';
 import type { AuthUser } from '../auth/auth-user.js';
-import { subtreeIds } from '../departments/department-tree.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const authSelect = {
@@ -9,7 +8,6 @@ const authSelect = {
   email: true,
   name: true,
   status: true,
-  departmentId: true,
   role: {
     select: {
       id: true,
@@ -32,7 +30,7 @@ export class UsersRepository {
       where: { id, status: 'ACTIVE' },
       select: authSelect,
     });
-    return user && this.withScope(user);
+    return user;
   }
 
   /** For password sign-in: active users only. Missing = wrong credentials. */
@@ -45,7 +43,7 @@ export class UsersRepository {
     });
     if (!row) return null;
     const { passwordHash, ...user } = row;
-    return { user: await this.withScope(user), passwordHash };
+    return { user, passwordHash };
   }
 
   /** For "forgot password": invited users may use it too (it sets their first password). */
@@ -84,20 +82,5 @@ export class UsersRepository {
       where: { id },
       data: { lastLoginAt: new Date() },
     });
-  }
-
-  private async withScope(
-    user: Omit<AuthUser, 'scopeDepartmentIds'>,
-  ): Promise<AuthUser> {
-    const { dataScope } = user.role;
-    let scopeDepartmentIds: string[] = [];
-    if (user.departmentId && dataScope === 'DEPT')
-      scopeDepartmentIds = [user.departmentId];
-    if (user.departmentId && dataScope === 'DEPT_TREE')
-      scopeDepartmentIds = await subtreeIds(
-        this.prisma.base,
-        user.departmentId,
-      );
-    return { ...user, scopeDepartmentIds };
   }
 }

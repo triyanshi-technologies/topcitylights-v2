@@ -39,7 +39,6 @@ export class ProfileService {
           name: true,
           phone: true,
           avatarUrl: true,
-          department: { select: { id: true, name: true } },
         },
       }),
       this.mfa.isEnrolled(user.id),
@@ -51,8 +50,6 @@ export class ProfileService {
       name: row.name,
       phone: row.phone,
       avatarUrl: row.avatarUrl,
-      departmentId: user.departmentId,
-      department: row.department,
       role: {
         id: user.role.id,
         name: user.role.name,
@@ -64,7 +61,7 @@ export class ProfileService {
     };
   }
 
-  /** Name, phone, avatar only: email, role and department are admin changes (PATCH /users/:id). */
+  /** Name, phone, avatar only: email and role are admin changes (PATCH /users/:id). */
   async update(user: AuthUser, input: z.infer<typeof profileUpdateSchema>) {
     await this.prisma.db.user.update({ where: { id: user.id }, data: input });
     await this.audit.log({
