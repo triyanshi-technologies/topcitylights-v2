@@ -3,10 +3,11 @@ import { ConfigService } from '@nestjs/config';
 import { AppError, ErrorCode } from '../common/errors.js';
 import type { Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { DriveClient, DriveGrantRevoked, DriveHttpError } from './drive.client.js';
+import { connectFailureReason, DriveClient, DriveGrantRevoked, DriveHttpError } from './drive.client.js';
 import { seal, signState, unseal, verifyState } from './drive-crypto.js';
 
-const SCOPES = 'openid email https://www.googleapis.com/auth/drive.file';
+const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const SCOPES = `openid email ${DRIVE_SCOPE}`;
 const FOLDER = 'TopCity CRM Products';
 
 /** A Shared Drive id, or a link to one (https://drive.google.com/drive/folders/<id>, /drive/u/1/folders/<id>). */
@@ -26,14 +27,14 @@ const noSharedDrive = () =>
   ]);
 
 /**
- * The company's one Google Drive (spec: docs/specs/2026-12-21-phase-4-products-design.md).
+ * The company's one Google Drive, where product images are stored.
  * Without GOOGLE_CLIENT_ID every method answers 404, like Google sign-in.
  */
 @Injectable()
 export class DriveService {
   private readonly logger = new Logger(DriveService.name);
   private readonly key: string;
-  /** ponytail: per-instance cache; each API instance refreshes its own token, which Google allows. */
+  /** Known limit: per-instance cache; each API instance refreshes its own token, which Google allows. */
   private cached?: { secret: string; token: string; until: number };
 
   constructor(
@@ -101,7 +102,9 @@ export class DriveService {
     if (q.error || !q.code) return back('error=denied');
     try {
       const t = await this.client.exchangeCode(q.code, this.redirectUri);
-      if (!t.refreshToken || !t.email) return back('error=drive');
+      // Google's consent screen lets the user untick Drive and still continue.
+      if (t.scope && !t.scope.split(' ').includes(DRIVE_SCOPE)) return back('error=drive&reason=scope');
+      if (!t.refreshToken || !t.email) return back('error=drive&reason=incomplete');
       const { id: folderId } = await this.client.createFolder(t.accessToken, FOLDER);
       // A (re)connect starts in My Drive: the new account may not be a member of the Shared Drive.
       const data = {
@@ -115,8 +118,9 @@ export class DriveService {
       this.cached = undefined;
       return back('connected=1');
     } catch (e) {
-      this.logger.error(`Drive connect failed: ${String(e)}`);
-      return back('error=drive');
+      const reason = connectFailureReason(e);
+      this.logger.error(`Drive connect failed (${reason}): ${String(e)}`);
+      return back(`error=drive&reason=${reason}`);
     }
   }
 

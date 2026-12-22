@@ -16,6 +16,8 @@ export class DriveGrantRevoked extends Error {}
 
 /** Google refused a Drive call. `googleStatus` lets callers tell "no access" (403/404) from an outage. */
 export class DriveHttpError extends AppError {
+  /** Google's own reason, e.g. accessNotConfigured (Drive API off) or insufficientPermissions. */
+  googleReason?: string;
   constructor(readonly googleStatus: number) {
     super(502, ErrorCode.DRIVE_ERROR, 'Google Drive did not accept the request. Try again later.');
   }
@@ -26,6 +28,8 @@ export interface GoogleTokens {
   expiresIn: number;
   refreshToken?: string;
   email?: string;
+  /** Space-separated scopes Google granted: the user may untick Drive on the consent screen. */
+  scope?: string;
 }
 
 /**
@@ -124,6 +128,7 @@ export class DriveClient {
       expiresIn: Number(body.expires_in) || 3600,
       refreshToken: typeof body.refresh_token === 'string' ? body.refresh_token : undefined,
       email: typeof body.id_token === 'string' ? emailOf(body.id_token) : undefined,
+      scope: typeof body.scope === 'string' ? body.scope : undefined,
     };
   }
 
@@ -136,7 +141,9 @@ export class DriveClient {
     if (!res.ok && !okAlso.includes(res.status)) {
       const text = await res.text().catch(() => '');
       this.logger.error(`Google Drive: ${init.method ?? 'GET'} ${url.split('?')[0]} ${res.status} ${text.slice(0, 300)}`);
-      throw new DriveHttpError(res.status);
+      const err = new DriveHttpError(res.status);
+      err.googleReason = googleReasonOf(text);
+      throw err;
     }
     return res;
   }
@@ -158,4 +165,25 @@ export function emailOf(idToken: string): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** The reason in a Google API error body: `error.errors[0].reason`, else `error.details[].reason`, else `error.status`. */
+export function googleReasonOf(text: string): string | undefined {
+  try {
+    const e = (JSON.parse(text) as { error?: { errors?: { reason?: string }[]; details?: { reason?: string }[]; status?: string } }).error;
+    return e?.errors?.[0]?.reason ?? e?.details?.find((d) => d.reason)?.reason ?? e?.status;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Why connecting Drive failed, as a short code for the web app (never a secret or a raw message). */
+export function connectFailureReason(e: unknown): 'code' | 'api_disabled' | 'scope' | 'google' | 'unknown' {
+  if (e instanceof DriveGrantRevoked) return 'code';
+  if (e instanceof DriveHttpError) {
+    if (e.googleReason === 'accessNotConfigured' || e.googleReason === 'SERVICE_DISABLED') return 'api_disabled';
+    if (e.googleReason === 'insufficientPermissions' || e.googleReason === 'ACCESS_TOKEN_SCOPE_INSUFFICIENT') return 'scope';
+    return 'google';
+  }
+  return 'unknown';
 }

@@ -38,7 +38,7 @@ export class DriveController {
   }
 
   /** A top-level navigation from Google: the Lax session cookie is sent, and the signed state ties it to this admin. */
-  @ApiOperation({ summary: 'Redirect to the web app: /settings/drive?connected=1, or ?error=state|denied|drive.' })
+  @ApiOperation({ summary: 'Redirect to the web app: /settings/drive?connected=1, or ?error=state|denied|drive (drive adds &reason=code|scope|api_disabled|incomplete|google|unknown).' })
   @Get('callback')
   @Redirect()
   @RawResponse()
