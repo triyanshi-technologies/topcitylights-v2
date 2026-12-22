@@ -1,21 +1,20 @@
 # TopCity CRM Backend: Task Tracker
 
 A task is ticked `[x]` only after it is implemented **and** its tests pass.
-Each sub-project gets its own spec in `docs/specs/` before any work on it starts.
+The design decisions are recorded in the code, its tests and the root README.
 
 Stack: NestJS 12 (Express), Prisma, PostgreSQL 16, Zod, Vitest. Single company, no SaaS.
 
 ---
 
 ## Phase 1: Foundation: Auth, RBAC, Event Log ✅ (2026-12-18, 40/40 e2e + 69 unit tests)
-Spec: [specs/2026-12-18-foundation-design.md](specs/2026-12-18-foundation-design.md) · Plan: [plans/2026-12-18-phase-1-foundation.md](plans/2026-12-18-phase-1-foundation.md)
 
 Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-spec.ts`) against real Postgres (Supabase, Postgres 17), plus a run of the API against the app database.
 
 ### 1.1 Setup
 - [x] `@nestjs/config` with an env schema validated by Zod
 - [x] Prisma 7 + Postgres 16+, `PrismaService` (one client), init migration (applied to the app DB; tested on Supabase's 6543 transaction pooler)
-- [x] ~~Two DB roles~~: replaced by the append-only trigger on `audit_log` (a simplification noted in the spec; the trigger is tracked under 1.2)
+- [x] ~~Two DB roles~~: replaced by the append-only trigger on `audit_log` (the trigger is tracked under 1.2)
 - [x] One response envelope for every route (`ApiResponseInterceptor` + `HttpErrorFilter`), and a request-ID middleware
   - success: `{ success: true, statusCode, data, meta?, requestId }`; lists put the cursor in `meta.nextCursor`
   - error: `{ success: false, statusCode, errorCode, message, details?, requestId }`; `errorCode` values are listed in `src/common/errors.ts`
@@ -42,12 +41,11 @@ Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-
 - [x] Roles CRUD: built-in roles locked (403), custom roles editable, a role in use cannot be deleted (409), unknown codes 400
 - [x] `POST /roles/:id/clone`
 - [x] `@RequirePermission(...)` → `PermissionPolicy`, deny by default (startup reports no unchecked routes)
-- [x] `scopeWhere(user)` for OWN / DEPT / DEPT_TREE / ALL
+- [x] `scopeWhere(user)` for OWN / ALL
 - [x] Last-admin protection (advisory lock + check after the write, in one transaction)
 
 ### 1.4 Departments
-- [x] Department tree (`parentId` + recursive CTE), CRUD (`department.manage`)
-- [x] Moving a department under itself or its own subtree is refused (400)
+- [x] Removed on 2026-12-22 (migration `20261222000400_remove_departments`): data scope is OWN or ALL; Manager sees everyone
 
 ### 1.5 Users and authentication
 - [x] Users CRUD (`user.manage`): create = invite, disable revokes sessions, enable, resend-invite
@@ -62,7 +60,6 @@ Legend: `[x]` verified by unit tests and/or the e2e suite (`test/foundation.e2e-
 - [x] `GET /me` with role, permissions, data scope and MFA status
 - [x] Optional TOTP 2FA: enroll, confirm + recovery codes (single use), verify at login, disable with a code; confirming rotates the session
 ## Phase 2: Settings, dropdown lists, profile and devices
-Spec: [specs/2026-12-18-phase-2-settings-account-design.md](specs/2026-12-18-phase-2-settings-account-design.md) · Plan: [plans/2026-12-18-phase-2-settings-account.md](plans/2026-12-18-phase-2-settings-account.md)
 
 - [x] Company settings: CRM name, logo, company details, timezone (`/settings`; public `/settings/branding`)
 - [x] Dropdown lists: Type, Source, Grade, Business type, Country (`/lookups/:list`; 249 ISO countries seeded)
@@ -71,7 +68,6 @@ Spec: [specs/2026-12-18-phase-2-settings-account-design.md](specs/2026-12-18-pha
 - [x] Devices: list sessions, sign out one / all others; admins for any user
 
 ## Phase 3: Customers
-Spec: [specs/2026-12-18-phase-3-customers-design.md](specs/2026-12-18-phase-3-customers-design.md) · Plan: [plans/2026-12-18-phase-3-customers.md](plans/2026-12-18-phase-3-customers.md)
 
 - [x] Customer record with every field of the old CRM; auto codes from a sequence, format in Settings (`/settings/customer-code`, e.g. `CUST-0001`, `TY001335`)
 - [x] Contacts (many per customer, one primary)
@@ -81,14 +77,13 @@ Spec: [specs/2026-12-18-phase-3-customers-design.md](specs/2026-12-18-phase-3-cu
 - [x] CSV import (dry run, all or nothing, 50k rows) and streamed export (both audited)
 
 ## Phase 4: Products ✅ (2026-12-21, 26/26 e2e in `test/phase4.e2e-spec.ts`; all 122 e2e + 151 unit pass)
-Spec: [specs/2026-12-21-phase-4-products-design.md](specs/2026-12-21-phase-4-products-design.md)
 
 - [x] Product catalog: name, SKU (unique ignoring case), description, active (`product.manage` writes; anyone signed in reads); trigram-indexed search, keyset paging; a product customers have can't be deleted
 - [x] Customer ↔ products (many-to-many) with a note: add one or many at once, paged per customer, `GET /customers?productId=` for the customers of a product; changes on the customer timeline
 - [x] One image per product in Google Drive: an admin connects one account (`/settings/drive`, `drive.file` scope, refresh token AES-256-GCM); up to 20 MB in JPEG/PNG/WebP/GIF/TIFF/HEIC/AVIF, stored as WebP (sharp, ≤ 2048 px, metadata stripped); served through the API
 
 ## Phase 5: Email (configurable providers)
-> **ON HOLD:** the provider setup is undecided. SMTP.com only sends, so receiving needs the Gmail API or IMAP. Decide before writing the Phase 5 spec.
+> **ON HOLD:** the provider setup is undecided. SMTP.com only sends, so receiving needs the Gmail API or IMAP. Decide before starting Phase 5.
 
 - [ ] Provider config per mailbox: **send** via Gmail API or SMTP (e.g. SMTP.com); **receive** via Gmail API or IMAP. Credentials encrypted with AES-256-GCM. *(on hold)*
 - [ ] Redis + BullMQ worker
@@ -100,7 +95,7 @@ Spec: [specs/2026-12-21-phase-4-products-design.md](specs/2026-12-21-phase-4-pro
 - [ ] Sanitized HTML (DOMPurify) and attachments served through the API (audited)
 
 ## Phase 6: Files
-- [x] Google Drive Shared Drive storage: `PUT /settings/drive/storage` points files at a Shared Drive (the connected account as Content manager), checked by creating the folder there; files are trashed, not deleted (see the Phase 4 spec)
+- [x] Google Drive Shared Drive storage: `PUT /settings/drive/storage` points files at a Shared Drive (the connected account as Content manager), checked by creating the folder there; files are trashed, not deleted
 - [ ] File attachments on customers (uses the storage above)
 
 ## Later

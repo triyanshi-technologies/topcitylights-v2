@@ -32,7 +32,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [~] Forgot password (same answer for unknown emails), reset password `/reset-password?token=`, accept invite `/accept-invite?token=` (signs in). Browser: forgot-password page checked; reset and invite need emailed tokens
 - [x] Current user from `/me`; `RequireAuth` guard; any 401 from any request sends to sign-in and back to the same page (safe redirects only)
 - [~] Permission helper `useCan()`; nav items take an optional `permission` (no nav item uses a permission yet, so nothing to see in the browser)
-- [~] User menu in the top bar: name, email, role, department, sign out (clears all cached data). Browser: menu checked in both languages; Sign out not clicked yet
+- [~] User menu in the top bar: name, email, role, sign out (clears all cached data). Browser: menu checked in both languages; Sign out not clicked yet
 - [x] API checked through the dev proxy: error codes, CSRF origin check, Google redirect, deep links
 - [x] Unit test: redirect safety and avatar initials (`npm test`)
 - [x] Browser check, incl. a real sign-in with the test account
@@ -65,26 +65,27 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] CSV export of the current search and filters
 
 ## Task 7: Products
-- [ ] Catalog: search, paging, create / edit / delete
-- [ ] Product image upload (Google Drive)
-- [ ] Customers of a product
+- [x] Catalog `/products`: search (name or SKU), Active / Inactive / All, "Load more", all in the URL; create, edit (duplicate SKU shown on the field), make inactive, delete
+- [x] Product image upload (Google Drive) on `/products/:id`: upload, replace, remove; "Drive not connected" answered with a link to Settings
+- [~] Customers of a product on `/products/:id`. Browser: empty state only (a test customer would use up a customer code)
 
 ## Task 8: Settings
-- [ ] Company settings (name, logo, details, timezone)
-- [ ] Dropdown lists: Type, Source, Grade, Business type, Country
-- [ ] Customer code format
-- [ ] Google Drive connection and Shared Drive storage
+- [x] Company settings `/settings/company`: CRM name (top bar updates at once), logo link, details, country, timezone (with UTC offsets)
+- [x] Dropdown lists `/settings/lists`: add, edit, activate / deactivate, delete, search (starts-with and code first). Not seen in the browser: deleting a value in use, which offers "Make inactive" (no customer uses one yet)
+- [x] Customer code format `/settings/customer-code`: live preview, next number can only go up
+- [x] Google Drive connection `/settings/drive`: connect, result messages (a failed connect says why: Drive API off, Drive box unticked, expired code), disconnect
+- [~] Shared Drive storage: Shared Drive link, back to My Drive. Browser: not run (needs a Shared Drive)
 
-## Task 9: Users, roles, departments
-- [ ] Users: invite, edit, disable / enable, resend invite, their devices and logins
-- [ ] Roles: list, create, edit permissions and data scope, clone, delete
-- [ ] Departments: tree, create, edit, move, delete
+## Task 9: Users and roles
+- [x] Users `/team/users`: search, status filter, edit, disable / enable (not yourself), devices and sign-ins per user (your own keeps this browser signed in). Not run in the browser: sending an invitation, resend, disable and enable (you are the only user, and users can't be deleted); the invite form and its validation were checked
+- [x] Roles `/team/roles`: list, view built-in (read-only, no badge), create, edit permissions and data scope, clone, delete (blocked while users have it)
+- [x] Departments removed (client and server, 2026-12-22)
 
 ## Task 10: Audit log
-- [ ] Filterable, paged audit log
+- [x] `/audit`: filter by action, record type, user and dates (in the URL); each entry reads as a sentence ("Admin changed Role \"Manager\""); opening it shows the changed fields with plain labels and names instead of ids; IP and ids under "Technical details"; "Load more"
 
 ## Task 11: Dashboard
-- [ ] Summary cards and recent activity from the existing endpoints
+- [x] Cards: customers, new this month, my customers, active team members; recently active customers; recent changes (audit.view). Each shown only with its permission
 
 ## Task 12: Final polish
 - [ ] Accessibility pass (keyboard, focus, labels, contrast)
