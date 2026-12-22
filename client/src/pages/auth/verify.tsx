@@ -1,16 +1,15 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { REGEXP_ONLY_DIGITS } from 'input-otp'
 import { ArrowLeftIcon, CircleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { CodeInput } from '@/components/auth/code-input'
 import { FullPageSpinner } from '@/components/auth/require-auth'
 import { AuthHeading } from '@/components/layout/auth-layout'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp'
 import { Spinner } from '@/components/ui/spinner'
 import { api, errorMessage } from '@/lib/api'
 import { isSignedOut, ME_KEY, useMe } from '@/lib/auth'
@@ -81,23 +80,13 @@ export default function VerifyPage() {
               <FieldLabel htmlFor="otp" className="sr-only">
                 {t('auth.verificationCode')}
               </FieldLabel>
-              <InputOTP
+              <CodeInput
                 id="otp"
-                maxLength={6}
-                pattern={REGEXP_ONLY_DIGITS}
                 value={code}
                 onChange={setCode}
-                onComplete={(value: string) => verify.mutate({ code: value })}
+                onComplete={(value) => verify.mutate({ code: value })}
                 disabled={verify.isPending}
-                autoFocus
-                containerClassName="justify-center"
-              >
-                <InputOTPGroup className="*:data-[slot=input-otp-slot]:size-11 *:data-[slot=input-otp-slot]:text-lg">
-                  {[0, 1, 2, 3, 4, 5].map((i) => (
-                    <InputOTPSlot key={i} index={i} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
+              />
             </Field>
           ) : (
             <Field>

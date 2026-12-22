@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import type { LoginEvent } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
 
 /** Mirrors PERMISSION_GROUPS in server/src/rbac/permissions.ts. */
@@ -8,7 +9,7 @@ export type Permission =
   | 'customer.create'
   | 'customer.update'
   | 'customer.delete'
-  | 'customer.transfer_pool'
+  | 'customer.transfer'
   | 'customer.import'
   | 'customer.export'
   | 'mail.send'
@@ -32,6 +33,8 @@ export interface Me {
   role: { id: string; name: string; dataScope: 'OWN' | 'DEPT' | 'DEPT_TREE' | 'ALL' }
   permissions: Permission[]
   mfaEnabled: boolean
+  /** The previous completed sign-in; null on the first one. */
+  lastLogin: LoginEvent | null
 }
 
 export const ME_KEY = ['me'] as const

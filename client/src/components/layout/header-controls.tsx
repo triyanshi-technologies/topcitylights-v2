@@ -1,5 +1,6 @@
-import { ChevronDownIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
+import { ChevronDownIcon, LanguagesIcon, LogOutIcon, ShieldCheckIcon, UserRoundIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -75,6 +76,21 @@ export function UserMenu() {
             {user.department && <Badge variant="outline">{user.department.name}</Badge>}
           </span>
         </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem asChild>
+            <Link to="/profile">
+              <UserRoundIcon />
+              {t('userMenu.profile')}
+            </Link>
+          </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to="/profile?tab=security">
+              <ShieldCheckIcon />
+              {t('userMenu.security')}
+            </Link>
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuGroup>
           <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
