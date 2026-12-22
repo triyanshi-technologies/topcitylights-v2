@@ -44,7 +44,6 @@ export default function LoginPage() {
     onError: () => form.resetField('password', { keepError: false }),
   })
 
-  // Already signed in: nothing to do here.
   if (me.data && !me.error) return <Navigate to={redirect} replace />
 
   const googleUrl = `${API_BASE}/auth/oidc/google?redirectTo=${encodeURIComponent(redirect)}`

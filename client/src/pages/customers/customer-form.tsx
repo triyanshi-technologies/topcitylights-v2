@@ -17,7 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
-import { api, ApiError } from '@/lib/api'
+import { api, ApiError, errorMessage } from '@/lib/api'
 import { useCan, useCurrentUser } from '@/lib/auth'
 import {
   canPickOwner,
@@ -138,7 +138,7 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
       if (e instanceof ApiError)
         for (const d of e.details ?? [])
           if (d.field && d.field in schema.shape) form.setError(d.field as FieldName, { message: d.message })
-      if (!(e instanceof ApiError && e.details?.length)) toast.error(e instanceof ApiError ? e.message : String(e))
+      if (!(e instanceof ApiError && e.details?.length)) toast.error(errorMessage(e))
     },
   })
 

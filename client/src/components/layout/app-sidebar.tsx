@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { LayoutDashboardIcon, ContactRoundIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
+import { LayoutDashboardIcon, ContactRoundIcon, PackageIcon, SettingsIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useMatch } from 'react-router'
 import {
@@ -19,14 +19,15 @@ interface NavItem {
   to: string
   label: ParseKeys
   icon: LucideIcon
-  /** Hidden from users without it (the API refuses them anyway). */
-  permission?: Permission
+  /** Hidden from users without it, or without any of a list (the API refuses them anyway). */
+  permission?: Permission | Permission[]
 }
 
-// Modules are added here as they are built.
 const NAV: NavItem[] = [
   { to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon },
   { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, permission: 'customer.read' },
+  { to: '/products', label: 'nav.products', icon: PackageIcon },
+  { to: '/settings', label: 'nav.settings', icon: SettingsIcon, permission: 'settings.manage' },
 ]
 
 export function AppSidebar() {
@@ -41,7 +42,7 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarGroupContent>
             <SidebarMenu className="gap-0.5">
-              {NAV.filter((item) => !item.permission || can(item.permission)).map((item) => (
+              {NAV.filter((item) => !item.permission || [item.permission].flat().some(can)).map((item) => (
                 <NavItemLink key={item.to} item={item} onNavigate={() => setOpenMobile(false)} />
               ))}
             </SidebarMenu>

@@ -33,3 +33,8 @@ describe.each([
     expect(flatten(en as Tree).filter(([k]) => !keys.has(base(k))).map(([k]) => k)).toEqual([])
   })
 })
+
+// The font stack starts with Chinese fonts, which draw curly quotes full-width: "what’ s".
+it('English uses straight quotes and apostrophes', () => {
+  expect(flatten(en as Tree).filter(([, v]) => /[‘’“”]/.test(v)).map(([k]) => k)).toEqual([])
+})

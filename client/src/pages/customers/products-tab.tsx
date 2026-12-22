@@ -4,6 +4,7 @@ import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { ProductThumb } from '@/components/product-thumb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,7 +16,7 @@ import { Separator } from '@/components/ui/separator'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { api } from '@/lib/api'
-import { customerKey, CUSTOMERS_KEY, productImage, type Customer, type CustomerProduct, type Product } from '@/lib/customers'
+import { customerKey, CUSTOMERS_KEY, type Customer, type CustomerProduct, type Product } from '@/lib/customers'
 import { qs } from '@/lib/format'
 import { usePaged } from '@/lib/paged'
 
@@ -29,17 +30,6 @@ function useRefresh(customerId: string) {
       queryClient.invalidateQueries({ queryKey: [...CUSTOMERS_KEY, 'events', customerId] }),
       queryClient.invalidateQueries({ queryKey: customerKey(customerId) }),
     ])
-}
-
-function Thumb({ product }: { product: Pick<Product, 'imageUrl' | 'name'> }) {
-  const src = productImage(product)
-  return src ? (
-    <img src={src} alt="" loading="lazy" className="size-10 shrink-0 rounded-md border object-cover" />
-  ) : (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-      <PackageIcon className="size-4" />
-    </span>
-  )
 }
 
 export function ProductsTab({ customer, canEdit }: { customer: Customer; canEdit: boolean }) {
@@ -84,7 +74,7 @@ export function ProductsTab({ customer, canEdit }: { customer: Customer; canEdit
                 <li key={l.product.id}>
                   {i > 0 && <Separator />}
                   <div className="flex items-start gap-3 py-3">
-                    <Thumb product={l.product} />
+                    <ProductThumb product={l.product} />
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex flex-wrap items-center gap-2 font-medium">
                         {l.product.name}
@@ -216,7 +206,7 @@ function AddProductsDialog({
                         disabled={already}
                         onCheckedChange={(v) => toggle(p.id, v === true)}
                       />
-                      <Thumb product={p} />
+                      <ProductThumb product={p} />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate text-sm font-medium">{p.name}</span>
                         <span className="font-mono text-xs text-muted-foreground">
