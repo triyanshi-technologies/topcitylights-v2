@@ -8,6 +8,8 @@ Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (colors,
 Stack: React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/ui (Radix, Nova), React Router 8, TanStack Query 5, TanStack Table, React Hook Form + Zod, i18next (English / 简体中文), sonner, Vitest.
 API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for reference: `D:\Vraj\TopCity Light(vercel)`.
 
+**Text:** headings (keys ending in `title`) and subheadings (keys ending in `description`) never end with `.` or `。`; `src/i18n/locales.test.ts` enforces it, and that every English key exists in Chinese.
+
 **State:** server data lives in TanStack Query; language in i18next; filters and paging in the URL. No Zustand/Redux unless a real shared client state appears.
 
 ---
@@ -22,44 +24,45 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] 404 page
 - [x] Responsive app shell: 45px navy top bar (brand, language, user menu), side menu below it (icon-collapsible with a bottom collapse bar on desktop, sheet on mobile)
 - [x] Typecheck, lint, production build pass
-- [ ] Browser check (desktop + mobile, both languages)
+- [x] Browser check (desktop + mobile, both languages): sign-in, forgot password, 404, top bar, collapsible menu, mobile menu sheet
 
 ## Task 2: Authentication
-- [~] Sign-in page: email/password, Google (`?error=google` handled), split layout with brand panel, language switch
-- [~] Two-factor step `/login/verify`: 6-digit code (auto-submits), recovery code fallback; works after Google sign-in too
-- [~] Forgot password (same answer for unknown emails), reset password `/reset-password?token=`, accept invite `/accept-invite?token=` (signs in)
-- [~] Current user from `/me`; `RequireAuth` guard; any 401 from any request sends to sign-in and back to the same page (safe redirects only)
-- [~] Permission helper `useCan()`; nav items take an optional `permission`
-- [~] User menu in the top bar: name, email, role, department, sign out (clears all cached data)
+- [x] Sign-in page: email/password, Google (`?error=google` handled), split layout with brand panel, language switch
+- [~] Two-factor step `/login/verify`: 6-digit code (auto-submits), recovery code fallback; works after Google sign-in too. Browser: shares the code box checked in Task 3; the sign-in step itself not yet run
+- [~] Forgot password (same answer for unknown emails), reset password `/reset-password?token=`, accept invite `/accept-invite?token=` (signs in). Browser: forgot-password page checked; reset and invite need emailed tokens
+- [x] Current user from `/me`; `RequireAuth` guard; any 401 from any request sends to sign-in and back to the same page (safe redirects only)
+- [~] Permission helper `useCan()`; nav items take an optional `permission` (no nav item uses a permission yet, so nothing to see in the browser)
+- [~] User menu in the top bar: name, email, role, department, sign out (clears all cached data). Browser: menu checked in both languages; Sign out not clicked yet
 - [x] API checked through the dev proxy: error codes, CSRF origin check, Google redirect, deep links
 - [x] Unit test: redirect safety and avatar initials (`npm test`)
-- [ ] Browser check, incl. a real sign-in (needs a test account)
-- [ ] Profile link in the user menu (with Task 3)
+- [x] Browser check, incl. a real sign-in with the test account
+- [x] Profile and security links in the user menu
 
 ## Task 3: Profile and security
-- [ ] Profile: name, phone, avatar
-- [ ] Change password
-- [ ] Two-factor: enroll (QR), confirm, recovery codes, disable
-- [ ] Devices (sessions): list, sign out one / all others
-- [ ] Login history
+- [x] Profile `/profile`: name, phone, avatar link (the server stores a URL; no upload yet), last sign-in
+- [~] Change password (other devices signed out; Google-only accounts are sent to forgot-password). Browser: mismatch and wrong current password checked; a successful change not run (it would change the test account's password)
+- [x] Two-factor: enroll (QR + manual key), confirm, recovery codes (copy / download, shown once), turn off with a code
+- [~] Devices (sessions): list, sign out one / all others. Browser: list and confirm dialog checked; nothing revoked (the other session was the tester's own browser)
+- [x] Login history: result, method, device, location; cursor-paged ("Load more" not seen yet: fewer than 20 rows)
 
 ## Task 4: Customers list
-- [ ] Table with search, filters, sort, cursor paging, total count (state in URL)
-- [ ] Mobile card layout
-- [ ] Star / unstar
-- [ ] Status tabs: Active, Public Pool, Recycle Box
-- [ ] Bulk actions: transfer, release, delete, restore
+- [x] Table `/customers` with search (3+ characters, debounced), filters (type, source, grade, business type, country, owner, created dates), sort, cursor paging ("Load more"), total count; all state in the URL
+- [x] Mobile card layout
+- [x] Rows open the customer page
+- [x] Bulk actions: transfer, delete (permanent), offered per permission, with done / skipped counts
+- [x] Public Pool, Recycle Box and stars removed (client and server, 2026-12-22): every customer has an owner, delete is permanent
+- [ ] Owner filter and Transfer for users without `user.manage`: needs a server endpoint that lists users for pickers (`GET /users` is admin-only)
 
 ## Task 5: Customer detail
-- [ ] Create / edit customer form (all fields, dropdown lists)
-- [ ] Overview, contacts (one primary)
-- [ ] Timeline: system events and notes (note, call, meeting, visit)
-- [ ] Products linked to the customer
-- [ ] Actions: transfer, release, claim, delete, restore, delete permanently
+- [x] Create `/customers/new` and edit `/customers/:id/edit`: every field in sections, dropdown lists, searchable country, owner on create (admins); Type starts at the first value ("Lead"); server field errors shown on the fields
+- [x] Page `/customers/:id`: overview, contacts (add, edit, one primary, remove; the oldest takes over as primary)
+- [x] Timeline: system events and field changes in words (dropdown names, not ids), notes (note, call, meeting, visit; backdating allowed), authors edit and delete their own notes
+- [x] Products linked to the customer: add several from a searchable picker with a note, edit the note, remove
+- [x] Actions: edit, transfer, delete (permanent, after a warning)
 
 ## Task 6: Customer import / export
-- [ ] CSV import with dry run and row errors
-- [ ] CSV export of the current filters
+- [x] CSV import: dry run first, row errors by spreadsheet row and column, all or nothing; template download
+- [x] CSV export of the current search and filters
 
 ## Task 7: Products
 - [ ] Catalog: search, paging, create / edit / delete

@@ -73,9 +73,9 @@ Spec: [specs/2026-12-18-phase-2-settings-account-design.md](specs/2026-12-18-pha
 ## Phase 3: Customers
 Spec: [specs/2026-12-18-phase-3-customers-design.md](specs/2026-12-18-phase-3-customers-design.md) · Plan: [plans/2026-12-18-phase-3-customers.md](plans/2026-12-18-phase-3-customers.md)
 
-- [x] Customer record with every field of the old CRM; auto codes from a sequence, format in Settings (`/settings/customer-code`, e.g. `CUST-0001`, `TY001335`); personal stars
+- [x] Customer record with every field of the old CRM; auto codes from a sequence, format in Settings (`/settings/customer-code`, e.g. `CUST-0001`, `TY001335`)
 - [x] Contacts (many per customer, one primary)
-- [x] Statuses: Active, Public Pool, Recycle Box (30-day purge); transfer, release, claim, restore, bulk actions
+- [x] Every customer has an owner; transfer (`customer.transfer`), permanent delete, bulk transfer and delete. Public Pool, Recycle Box and stars were removed on 2026-12-22 (migration `20261222000300_remove_pool_recycle_stars`)
 - [x] Timeline: system events and notes (note, call, meeting, visit)
 - [x] List: trigram search, filters, keyset paging per sort, data scope, separate count; sized for ~1M customers
 - [x] CSV import (dry run, all or nothing, 50k rows) and streamed export (both audited)
