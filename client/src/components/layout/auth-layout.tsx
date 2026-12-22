@@ -16,7 +16,7 @@ export function AuthLayout() {
         <Brand nameClassName="text-lg" />
         <div className="relative flex max-w-md flex-col gap-3">
           <h1 className="text-3xl leading-tight font-semibold text-balance">{t('auth.brandTitle')}</h1>
-          <p className="text-pretty text-header-foreground/70">{t('auth.brandText')}</p>
+          <p className="text-pretty text-header-foreground/70">{t('auth.brandDescription')}</p>
         </div>
         <p className="relative text-sm text-header-foreground/50">
           © {new Date().getFullYear()} {branding?.crmName || t('app.name')}

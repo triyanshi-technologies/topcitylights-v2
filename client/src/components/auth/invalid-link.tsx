@@ -20,7 +20,7 @@ export function InvalidLink({
       <span className="flex size-11 items-center justify-center rounded-full bg-destructive/10 text-destructive">
         <LinkIcon className="size-5" />
       </span>
-      <AuthHeading title={title ?? t('auth.linkInvalidTitle')} description={description ?? t('errors.INVALID_TOKEN')} />
+      <AuthHeading title={title ?? t('auth.linkInvalidTitle')} description={description ?? t('auth.linkInvalidDescription')} />
       <div className="flex flex-wrap gap-2">
         {action && (
           <Button asChild>

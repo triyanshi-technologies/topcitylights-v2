@@ -26,9 +26,9 @@ export default function AcceptInvitePage() {
   })
 
   const code = accept.error instanceof ApiError ? accept.error.code : null
-  if (!token || code === 'INVALID_TOKEN') return <InvalidLink description={t('auth.inviteInvalid')} />
+  if (!token || code === 'INVALID_TOKEN') return <InvalidLink description={t('auth.inviteInvalidDescription')} />
   if (code === 'INVITE_ALREADY_ACCEPTED') {
-    return <InvalidLink title={t('auth.inviteUsedTitle')} description={t('errors.INVITE_ALREADY_ACCEPTED')} />
+    return <InvalidLink title={t('auth.inviteUsedTitle')} description={t('auth.inviteUsedDescription')} />
   }
 
   return (

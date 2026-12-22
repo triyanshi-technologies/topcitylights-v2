@@ -62,7 +62,7 @@ export const api = {
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}).then((r) => r.data),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}).then((r) => r.data),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}).then((r) => r.data),
-  delete: <T>(path: string) => request<T>('DELETE', path).then((r) => r.data),
+  delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body).then((r) => r.data),
 }
 
 /** A message for people, in the current language: known codes are translated, others fall back to the server's text. */

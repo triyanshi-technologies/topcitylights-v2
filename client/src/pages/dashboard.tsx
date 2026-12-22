@@ -9,7 +9,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-1">
       <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
-      <p className="text-muted-foreground">{t('dashboard.welcome', { name: displayName(user) })}</p>
+      <p className="text-muted-foreground">{t('dashboard.welcomeDescription', { name: displayName(user) })}</p>
     </div>
   )
 }
