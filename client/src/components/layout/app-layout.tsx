@@ -1,29 +1,49 @@
+import { MenuIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Outlet } from 'react-router'
-import { Separator } from '@/components/ui/separator'
-import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
+import { Link, Outlet } from 'react-router'
+import { Brand } from '@/components/brand'
+import { Button } from '@/components/ui/button'
+import { SidebarInset, SidebarProvider, useSidebar } from '@/components/ui/sidebar'
+import { cn } from '@/lib/utils'
 import { AppSidebar } from './app-sidebar'
-import { LanguageSwitcher, ThemeToggle } from './header-controls'
+import { LanguageSwitcher, onHeader, UserMenu } from './header-controls'
 
+/**
+ * Shell from the design spec: a 45px navy top bar across the page, the side menu below it,
+ * the page on white. Below md the side menu becomes a sheet opened from the top bar.
+ */
 export function AppLayout() {
+  return (
+    <SidebarProvider className="flex-col">
+      <AppHeader />
+      <div className="flex flex-1 pt-(--header-height)">
+        <AppSidebar />
+        <SidebarInset className="min-w-0">
+          <div className="flex flex-1 flex-col p-4 sm:p-5">
+            <Outlet />
+          </div>
+        </SidebarInset>
+      </div>
+    </SidebarProvider>
+  )
+}
+
+function AppHeader() {
   const { t } = useTranslation()
+  const { toggleSidebar } = useSidebar()
 
   return (
-    <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset>
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-3 backdrop-blur supports-backdrop-filter:bg-background/80 sm:px-4">
-          <SidebarTrigger aria-label={t('common.toggleSidebar')} />
-          <Separator orientation="vertical" className="data-[orientation=vertical]:h-4" />
-          <div className="ml-auto flex items-center gap-1">
-            <LanguageSwitcher />
-            <ThemeToggle />
-          </div>
-        </header>
-        <div className="flex flex-1 flex-col p-4 sm:p-6 lg:p-8">
-          <Outlet />
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+    <header className="fixed inset-x-0 top-0 z-20 flex h-(--header-height) items-center gap-1 bg-header px-2 text-header-foreground sm:px-3">
+      <Button variant="ghost" size="icon" className={cn(onHeader, 'md:hidden')} aria-label={t('common.toggleSidebar')} onClick={toggleSidebar}>
+        <MenuIcon />
+      </Button>
+      <Link to="/" className="rounded-lg px-1.5 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <Brand nameClassName="text-[15px]" />
+      </Link>
+      <div className="ml-auto flex items-center gap-1">
+        <LanguageSwitcher className={onHeader} />
+        <UserMenu />
+      </div>
+    </header>
   )
 }

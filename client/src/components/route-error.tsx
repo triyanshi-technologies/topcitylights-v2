@@ -4,7 +4,7 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { cn } from '@/lib/utils'
-import { ApiError } from '@/lib/api'
+import { ApiError, errorMessage } from '@/lib/api'
 import NotFoundPage from '@/pages/not-found'
 
 /**
@@ -30,7 +30,7 @@ export function RouteError({ fullPage = false }: { fullPage?: boolean }) {
             <TriangleAlertIcon />
           </EmptyMedia>
           <EmptyTitle>{t('errorPage.title')}</EmptyTitle>
-          <EmptyDescription>{t('errorPage.description')}</EmptyDescription>
+          <EmptyDescription>{error instanceof ApiError ? errorMessage(error) : t('errorPage.description')}</EmptyDescription>
           {import.meta.env.DEV && error instanceof Error && (
             <pre className="mt-2 max-w-full overflow-auto rounded-md bg-muted p-3 text-left text-xs whitespace-pre-wrap text-muted-foreground">
               {error.message}

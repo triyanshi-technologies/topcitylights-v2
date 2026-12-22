@@ -1,14 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { useBranding } from '@/hooks/use-branding'
+import { useCurrentUser } from '@/lib/auth'
+import { displayName } from '@/lib/user'
 
 export default function DashboardPage() {
   const { t } = useTranslation()
-  const { data: branding } = useBranding()
+  const user = useCurrentUser()
 
   return (
     <div className="flex flex-col gap-1">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('dashboard.title')}</h1>
-      <p className="text-muted-foreground">{t('dashboard.welcome', { name: branding?.crmName ?? t('app.name') })}</p>
+      <h1 className="text-xl font-semibold">{t('dashboard.title')}</h1>
+      <p className="text-muted-foreground">{t('dashboard.welcome', { name: displayName(user) })}</p>
     </div>
   )
 }

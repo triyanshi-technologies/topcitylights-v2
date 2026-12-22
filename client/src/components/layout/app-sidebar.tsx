@@ -1,26 +1,26 @@
-import { LayoutDashboardIcon, type LucideIcon } from 'lucide-react'
+import type { ParseKeys } from 'i18next'
+import { LayoutDashboardIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useMatch } from 'react-router'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { useBranding } from '@/hooks/use-branding'
-import type { ParseKeys } from 'i18next'
+import { useCan, type Permission } from '@/lib/auth'
 
 interface NavItem {
   to: string
   label: ParseKeys
   icon: LucideIcon
+  /** Hidden from users without it (the API refuses them anyway). */
+  permission?: Permission
 }
 
 // Modules are added here as they are built.
@@ -28,44 +28,41 @@ const NAV: NavItem[] = [{ to: '/', label: 'nav.dashboard', icon: LayoutDashboard
 
 export function AppSidebar() {
   const { t } = useTranslation()
-  const { data: branding } = useBranding()
-  const { setOpenMobile } = useSidebar()
-  const name = branding?.crmName ?? t('app.name')
+  const can = useCan()
+  const { state, toggleSidebar, isMobile, setOpenMobile } = useSidebar()
+  const collapsed = state === 'collapsed'
 
   return (
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton size="lg" asChild>
-              <NavLink to="/" onClick={() => setOpenMobile(false)}>
-                <div className="flex aspect-square size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
-                  {branding?.logoUrl ? (
-                    <img src={branding.logoUrl} alt="" className="size-full object-contain" />
-                  ) : (
-                    <span className="text-sm font-semibold">{name.charAt(0).toUpperCase()}</span>
-                  )}
-                </div>
-                <span className="truncate font-semibold">{name}</span>
-              </NavLink>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarHeader>
-
+    <Sidebar collapsible="icon" className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-r-divider">
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>{t('nav.label')}</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {NAV.map((item) => (
+            <SidebarMenu className="gap-0.5">
+              {NAV.filter((item) => !item.permission || can(item.permission)).map((item) => (
                 <NavItemLink key={item.to} item={item} onNavigate={() => setOpenMobile(false)} />
               ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarRail />
+
+      {/* Collapse bar pinned to the bottom (desktop; on mobile the menu is a sheet). */}
+      {!isMobile && (
+        <SidebarFooter className="border-t border-divider p-2">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={toggleSidebar}
+                tooltip={collapsed ? t('nav.expand') : t('nav.collapse')}
+                className="text-muted-foreground"
+              >
+                {collapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
+                <span>{t('nav.collapse')}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      )}
     </Sidebar>
   )
 }

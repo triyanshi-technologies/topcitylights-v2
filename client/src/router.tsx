@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router'
+import { RequireAuth } from '@/components/auth/require-auth'
 import { AppLayout } from '@/components/layout/app-layout'
+import { AuthLayout } from '@/components/layout/auth-layout'
 import { RouteError } from '@/components/route-error'
 import NotFoundPage from '@/pages/not-found'
 
@@ -8,16 +10,33 @@ const page = (load: () => Promise<{ default: React.ComponentType }>) => async ()
 
 export const router = createBrowserRouter([
   {
-    // Outermost boundary: anything the shell itself throws gets a full-page error.
+    // Outermost boundary: anything a layout throws gets a full-page error.
     errorElement: <RouteError fullPage />,
     children: [
+      // Public. Paths are fixed by the server's emails: /reset-password, /accept-invite.
       {
-        element: <AppLayout />,
+        element: <AuthLayout />,
+        children: [
+          { path: 'login', lazy: page(() => import('@/pages/auth/login')) },
+          { path: 'login/verify', lazy: page(() => import('@/pages/auth/verify')) },
+          { path: 'forgot-password', lazy: page(() => import('@/pages/auth/forgot-password')) },
+          { path: 'reset-password', lazy: page(() => import('@/pages/auth/reset-password')) },
+          { path: 'accept-invite', lazy: page(() => import('@/pages/auth/accept-invite')) },
+        ],
+      },
+      // Signed in.
+      {
+        element: <RequireAuth />,
         children: [
           {
-            // Page errors render inside the shell, so the sidebar stays usable.
-            errorElement: <RouteError />,
-            children: [{ index: true, lazy: page(() => import('@/pages/dashboard')) }],
+            element: <AppLayout />,
+            children: [
+              {
+                // Page errors render inside the shell, so the menu stays usable.
+                errorElement: <RouteError />,
+                children: [{ index: true, lazy: page(() => import('@/pages/dashboard')) }],
+              },
+            ],
           },
         ],
       },

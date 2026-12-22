@@ -1,33 +1,40 @@
 # TopCity CRM Frontend: Task Tracker
 
-A task is ticked `[x]` only after it is built **and** checked: typecheck, lint, build, and a look in the browser (desktop + mobile, English + 中文, light + dark).
+A task is ticked `[x]` only after it is built **and** checked: typecheck, lint, tests, build, and a look in the browser (desktop + mobile, English + 中文).
+`[~]` = built and passing typecheck/lint/tests/build, browser check still to do.
 
-Stack: React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/ui (Radix, Nova), React Router 8, TanStack Query 5, TanStack Table, React Hook Form + Zod, i18next (English / 简体中文), next-themes, sonner.
+Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (colors, 45px navy top bar, light side menu, 4px radius, 32px controls). Light theme only.
+
+Stack: React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/ui (Radix, Nova), React Router 8, TanStack Query 5, TanStack Table, React Hook Form + Zod, i18next (English / 简体中文), sonner, Vitest.
 API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for reference: `D:\Vraj\TopCity Light(vercel)`.
 
-**State:** server data lives in TanStack Query; theme in next-themes; language in i18next; filters and paging in the URL. No Zustand/Redux unless a real shared client state appears.
+**State:** server data lives in TanStack Query; language in i18next; filters and paging in the URL. No Zustand/Redux unless a real shared client state appears.
 
 ---
 
 ## Task 1: Foundation
 - [x] Path alias `@/`, Vite `/api` proxy to the server
 - [x] shadcn/ui init (Radix, Nova, lucide), base components added
-- [x] Brand theme: blue primary (WCAG AA contrast), light/dark/system, Chinese font fallback
+- [x] Theme from the design spec: `#1366FF` brand, navy top bar, filled grey inputs, 4px radius, Chinese font stack; dark mode removed
 - [x] i18n: English + Simplified Chinese, type-safe keys, saved choice, `<html lang>` updates
 - [x] API client: response envelope, `ApiError`, translated message for every server `errorCode`
 - [x] Global error handling: toast on failed mutations / background refetches, no retry on 4xx, route error boundaries (full page + inside the shell, request ID shown)
 - [x] 404 page
-- [x] Responsive app shell: sidebar (icon-collapsible on desktop, sheet on mobile), header with language and theme switchers
+- [x] Responsive app shell: 45px navy top bar (brand, language, user menu), side menu below it (icon-collapsible with a bottom collapse bar on desktop, sheet on mobile)
 - [x] Typecheck, lint, production build pass
-- [ ] Browser check (desktop + mobile, both languages, both themes)
+- [ ] Browser check (desktop + mobile, both languages)
 
 ## Task 2: Authentication
-- [ ] Sign-in page (email/password, Google), branding from `/settings/branding`
-- [ ] Two-factor verification step (TOTP / recovery code)
-- [ ] Forgot password, reset password, accept invite (set password)
-- [ ] Current user from `/me`; route guard; redirect to sign-in on 401 and back after
-- [ ] Permission helper (`can('customer.view')`) to hide nav items and actions
-- [ ] User menu in the header: profile, sign out
+- [~] Sign-in page: email/password, Google (`?error=google` handled), split layout with brand panel, language switch
+- [~] Two-factor step `/login/verify`: 6-digit code (auto-submits), recovery code fallback; works after Google sign-in too
+- [~] Forgot password (same answer for unknown emails), reset password `/reset-password?token=`, accept invite `/accept-invite?token=` (signs in)
+- [~] Current user from `/me`; `RequireAuth` guard; any 401 from any request sends to sign-in and back to the same page (safe redirects only)
+- [~] Permission helper `useCan()`; nav items take an optional `permission`
+- [~] User menu in the top bar: name, email, role, department, sign out (clears all cached data)
+- [x] API checked through the dev proxy: error codes, CSRF origin check, Google redirect, deep links
+- [x] Unit test: redirect safety and avatar initials (`npm test`)
+- [ ] Browser check, incl. a real sign-in (needs a test account)
+- [ ] Profile link in the user menu (with Task 3)
 
 ## Task 3: Profile and security
 - [ ] Profile: name, phone, avatar

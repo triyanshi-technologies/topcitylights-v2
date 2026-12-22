@@ -4,22 +4,20 @@
   },
   "nav": {
     "label": "Menu",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "collapse": "Collapse",
+    "expand": "Expand"
   },
   "common": {
     "home": "Home",
     "goBack": "Go back",
     "tryAgain": "Try again",
     "language": "Language",
-    "theme": "Theme",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "System",
     "toggleSidebar": "Toggle sidebar"
   },
   "dashboard": {
     "title": "Dashboard",
-    "welcome": "Welcome to {{name}}."
+    "welcome": "Welcome back, {{name}}."
   },
   "notFound": {
     "code": "404",
@@ -30,6 +28,65 @@
     "title": "Something went wrong",
     "description": "An unexpected error occurred. Try again, or go back to the home page.",
     "reference": "Reference: {{id}}"
+  },
+  "auth": {
+    "brandTitle": "Every customer, follow-up and product in one place.",
+    "brandText": "Sign in to manage your customers, public pool and product catalog with your team.",
+    "signInTitle": "Sign in",
+    "signInDescription": "Use your work email to continue.",
+    "email": "Email",
+    "password": "Password",
+    "forgotPassword": "Forgot password?",
+    "signIn": "Sign in",
+    "signingIn": "Signing in…",
+    "or": "or",
+    "signInWithGoogle": "Continue with Google",
+    "googleFailed": "Google sign-in didn't work. Only invited users can sign in with Google.",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "verifyTitle": "Two-factor verification",
+    "verifyDescription": "Enter the 6-digit code from your authenticator app.",
+    "recoveryDescription": "Enter one of the recovery codes you saved when you set up two-factor authentication.",
+    "verificationCode": "Verification code",
+    "recoveryCode": "Recovery code",
+    "recoveryHint": "Each recovery code can be used only once.",
+    "verify": "Verify",
+    "useRecoveryCode": "Use a recovery code",
+    "useAuthenticator": "Use your authenticator app",
+    "backToSignIn": "Back to sign in",
+    "forgotTitle": "Reset your password",
+    "forgotDescription": "Enter your account's email and we'll send you a link to reset your password.",
+    "sendResetLink": "Send reset link",
+    "checkEmailTitle": "Check your email",
+    "checkEmailDescription": "If an account exists for <b>{{email}}</b>, a password reset link is on its way. The link expires in 1 hour.",
+    "resetTitle": "Choose a new password",
+    "resetDescription": "You'll be signed out on all your devices after the change.",
+    "resetSubmit": "Reset password",
+    "resetDoneTitle": "Password changed",
+    "resetDoneDescription": "Your password has been reset. Sign in with your new password.",
+    "requestNewLink": "Request a new link",
+    "linkInvalidTitle": "Link not valid",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm new password",
+    "passwordHint": "At least 8 characters.",
+    "inviteTitle": "Welcome aboard",
+    "inviteDescription": "Set a password to activate your account.",
+    "inviteSubmit": "Set password and sign in",
+    "inviteDone": "Your account is ready. Welcome!",
+    "inviteInvalid": "This invitation link is invalid or has expired. Ask your admin to send a new one.",
+    "inviteUsedTitle": "Invitation already used"
+  },
+  "userMenu": {
+    "label": "Account menu",
+    "signOut": "Sign out"
+  },
+  "validation": {
+    "emailRequired": "Enter your email address.",
+    "email": "Enter a valid email address.",
+    "passwordRequired": "Enter your password.",
+    "passwordMin": "Password must be at least 8 characters.",
+    "passwordMax": "Password must be at most 128 characters.",
+    "passwordMismatch": "Passwords don't match."
   },
   "errors": {
     "UNKNOWN": "Something went wrong. Please try again.",

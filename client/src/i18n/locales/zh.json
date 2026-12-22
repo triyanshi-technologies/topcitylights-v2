@@ -4,22 +4,20 @@
   },
   "nav": {
     "label": "菜单",
-    "dashboard": "仪表盘"
+    "dashboard": "仪表盘",
+    "collapse": "收起菜单",
+    "expand": "展开菜单"
   },
   "common": {
     "home": "首页",
     "goBack": "返回",
     "tryAgain": "重试",
     "language": "语言",
-    "theme": "主题",
-    "themeLight": "浅色",
-    "themeDark": "深色",
-    "themeSystem": "跟随系统",
     "toggleSidebar": "展开/收起侧边栏"
   },
   "dashboard": {
     "title": "仪表盘",
-    "welcome": "欢迎使用 {{name}}。"
+    "welcome": "欢迎回来，{{name}}。"
   },
   "notFound": {
     "code": "404",
@@ -30,6 +28,65 @@
     "title": "出错了",
     "description": "发生了意外错误。请重试，或返回首页。",
     "reference": "参考编号：{{id}}"
+  },
+  "auth": {
+    "brandTitle": "客户、跟进与产品，一站式管理。",
+    "brandText": "登录后即可与团队一起管理客户、公海客户和产品目录。",
+    "signInTitle": "登录",
+    "signInDescription": "请使用您的工作邮箱登录。",
+    "email": "邮箱",
+    "password": "密码",
+    "forgotPassword": "忘记密码？",
+    "signIn": "登录",
+    "signingIn": "正在登录…",
+    "or": "或",
+    "signInWithGoogle": "使用 Google 账号登录",
+    "googleFailed": "Google 登录失败。只有受邀用户才能使用 Google 账号登录。",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "verifyTitle": "两步验证",
+    "verifyDescription": "请输入身份验证器应用中显示的 6 位验证码。",
+    "recoveryDescription": "请输入您在开启两步验证时保存的任意一个恢复码。",
+    "verificationCode": "验证码",
+    "recoveryCode": "恢复码",
+    "recoveryHint": "每个恢复码只能使用一次。",
+    "verify": "验证",
+    "useRecoveryCode": "使用恢复码",
+    "useAuthenticator": "使用身份验证器应用",
+    "backToSignIn": "返回登录",
+    "forgotTitle": "重置密码",
+    "forgotDescription": "请输入您的账号邮箱，我们将向您发送重置密码的链接。",
+    "sendResetLink": "发送重置链接",
+    "checkEmailTitle": "请查收邮件",
+    "checkEmailDescription": "如果 <b>{{email}}</b> 已注册账号，重置密码的链接已发送至该邮箱。链接 1 小时内有效。",
+    "resetTitle": "设置新密码",
+    "resetDescription": "修改密码后，您将在所有设备上退出登录。",
+    "resetSubmit": "重置密码",
+    "resetDoneTitle": "密码已修改",
+    "resetDoneDescription": "您的密码已重置，请使用新密码登录。",
+    "requestNewLink": "重新获取链接",
+    "linkInvalidTitle": "链接无效",
+    "newPassword": "新密码",
+    "confirmPassword": "确认新密码",
+    "passwordHint": "至少 8 个字符。",
+    "inviteTitle": "欢迎加入",
+    "inviteDescription": "请设置密码以激活您的账号。",
+    "inviteSubmit": "设置密码并登录",
+    "inviteDone": "您的账号已激活，欢迎使用！",
+    "inviteInvalid": "该邀请链接无效或已过期，请联系管理员重新发送邀请。",
+    "inviteUsedTitle": "邀请已被使用"
+  },
+  "userMenu": {
+    "label": "账号菜单",
+    "signOut": "退出登录"
+  },
+  "validation": {
+    "emailRequired": "请输入邮箱地址。",
+    "email": "请输入有效的邮箱地址。",
+    "passwordRequired": "请输入密码。",
+    "passwordMin": "密码至少需要 8 个字符。",
+    "passwordMax": "密码不能超过 128 个字符。",
+    "passwordMismatch": "两次输入的密码不一致。"
   },
   "errors": {
     "UNKNOWN": "出错了，请重试。",

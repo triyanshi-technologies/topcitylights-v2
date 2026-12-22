@@ -23,13 +23,13 @@ export interface Page<T> {
 }
 
 // Same-origin /api in dev (Vite proxy). Set VITE_API_URL when the API lives on another origin.
-const BASE = import.meta.env.VITE_API_URL ?? '/api'
+export const API_BASE = import.meta.env.VITE_API_URL ?? '/api'
 
 async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal) {
   const isForm = body instanceof FormData
   let res: Response
   try {
-    res = await fetch(BASE + path, {
+    res = await fetch(API_BASE + path, {
       method,
       credentials: 'include',
       signal,

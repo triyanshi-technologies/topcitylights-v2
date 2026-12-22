@@ -1,25 +1,35 @@
-import { LanguagesIcon, MonitorIcon, MoonIcon, SunIcon } from 'lucide-react'
-import { useTheme } from 'next-themes'
+import { ChevronDownIcon, LanguagesIcon, LogOutIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { LANGUAGES } from '@/i18n'
+import { useCurrentUser, useSignOut } from '@/lib/auth'
+import { displayName, initials } from '@/lib/user'
+import { cn } from '@/lib/utils'
 
-export function LanguageSwitcher() {
+/** Buttons that sit on the navy top bar. */
+export const onHeader = 'text-header-foreground/80 hover:bg-header-active hover:text-header-foreground aria-expanded:bg-header-active aria-expanded:text-header-foreground'
+
+export function LanguageSwitcher({ className }: { className?: string }) {
   const { t, i18n } = useTranslation()
   const current = LANGUAGES.find((l) => l.code === i18n.resolvedLanguage) ?? LANGUAGES[0]
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-label={t('common.language')}>
+        <Button variant="ghost" className={className} aria-label={`${t('common.language')}: ${current.label}`}>
           <LanguagesIcon data-icon="inline-start" />
           <span className="hidden sm:inline">{current.label}</span>
         </Button>
@@ -38,34 +48,40 @@ export function LanguageSwitcher() {
   )
 }
 
-export function ThemeToggle() {
+export function UserMenu() {
   const { t } = useTranslation()
-  const { theme = 'system', setTheme } = useTheme()
+  const user = useCurrentUser()
+  const signOut = useSignOut()
+  const name = displayName(user)
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t('common.theme')}>
-          <SunIcon className="scale-100 rotate-0 transition-transform dark:scale-0 dark:-rotate-90" />
-          <MoonIcon className="absolute scale-0 rotate-90 transition-transform dark:scale-100 dark:rotate-0" />
+        <Button variant="ghost" className={cn(onHeader, 'gap-2 px-1.5 sm:pr-2')} aria-label={t('userMenu.label')}>
+          <Avatar className="size-7">
+            {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
+            <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(user)}</AvatarFallback>
+          </Avatar>
+          <span className="hidden max-w-36 truncate sm:inline">{name}</span>
+          <ChevronDownIcon className="hidden opacity-70 sm:block" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuLabel>{t('common.theme')}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          <DropdownMenuRadioItem value="light">
-            <SunIcon />
-            {t('common.themeLight')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="dark">
-            <MoonIcon />
-            {t('common.themeDark')}
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="system">
-            <MonitorIcon />
-            {t('common.themeSystem')}
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
+      <DropdownMenuContent align="end" className="w-64">
+        <DropdownMenuLabel className="flex flex-col gap-1 py-2 font-normal">
+          <span className="truncate font-semibold text-foreground">{name}</span>
+          {user.name && <span className="truncate text-xs text-muted-foreground">{user.email}</span>}
+          <span className="flex flex-wrap gap-1 pt-1">
+            <Badge variant="secondary">{user.role.name}</Badge>
+            {user.department && <Badge variant="outline">{user.department.name}</Badge>}
+          </span>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuGroup>
+          <DropdownMenuItem disabled={signOut.isPending} onSelect={() => signOut.mutate()}>
+            <LogOutIcon />
+            {t('userMenu.signOut')}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   )
