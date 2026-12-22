@@ -1,0 +1,152 @@
+import type { ParseKeys } from 'i18next'
+import { FilterIcon, XIcon } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { Combobox } from '@/components/combobox'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useCan } from '@/lib/auth'
+import { useActiveUsers, useLookup, type CustomerQuery, type FilterKey, type LookupSlug } from '@/lib/customers'
+import { countryName } from '@/lib/format'
+
+/** Radix Select can't hold an empty value; this stands for "any". */
+const ANY = '__any'
+
+const LISTS: { key: FilterKey; list: LookupSlug; label: ParseKeys }[] = [
+  { key: 'typeId', list: 'type', label: 'customers.fields.type' },
+  { key: 'sourceId', list: 'source', label: 'customers.fields.source' },
+  { key: 'gradeId', list: 'grade', label: 'customers.fields.grade' },
+  { key: 'businessTypeId', list: 'business-type', label: 'customers.fields.businessType' },
+]
+
+export function CustomerFilters({
+  query,
+  onChange,
+  onClear,
+}: {
+  query: CustomerQuery
+  onChange: (key: FilterKey, value: string | undefined) => void
+  onClear: () => void
+}) {
+  const { t } = useTranslation()
+  const can = useCan()
+  const active = Object.keys(query.filters).length
+  // Other users can't be listed without user.manage (server).
+  const showOwner = can('user.manage')
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button variant="outline">
+          <FilterIcon data-icon="inline-start" />
+          {t('customers.filters')}
+          {active > 0 && <Badge className="ml-0.5 h-4 min-w-4 px-1">{active}</Badge>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))]">
+        <PopoverHeader className="flex-row items-center justify-between">
+          <PopoverTitle>{t('customers.filtersTitle')}</PopoverTitle>
+          {active > 0 && (
+            <Button variant="ghost" size="sm" onClick={onClear}>
+              <XIcon data-icon="inline-start" />
+              {t('customers.clearFilters')}
+            </Button>
+          )}
+        </PopoverHeader>
+        <FieldGroup className="grid gap-3 sm:grid-cols-2">
+          {LISTS.map((f) => (
+            <LookupFilter key={f.key} list={f.list} label={f.label} value={query.filters[f.key]} onChange={(v) => onChange(f.key, v)} />
+          ))}
+          <CountryFilter value={query.filters.countryCode} onChange={(v) => onChange('countryCode', v)} />
+          {showOwner && <OwnerFilter value={query.filters.ownerId} onChange={(v) => onChange('ownerId', v)} />}
+          <Field>
+            <FieldLabel htmlFor="createdFrom">{t('customers.createdFrom')}</FieldLabel>
+            <Input
+              id="createdFrom"
+              type="date"
+              max={query.filters.createdTo}
+              value={query.filters.createdFrom ?? ''}
+              onChange={(e) => onChange('createdFrom', e.target.value || undefined)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="createdTo">{t('customers.createdTo')}</FieldLabel>
+            <Input
+              id="createdTo"
+              type="date"
+              min={query.filters.createdFrom}
+              value={query.filters.createdTo ?? ''}
+              onChange={(e) => onChange('createdTo', e.target.value || undefined)}
+            />
+          </Field>
+        </FieldGroup>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function LookupFilter({
+  list,
+  label,
+  value,
+  onChange,
+}: {
+  list: LookupSlug
+  label: ParseKeys
+  value: string | undefined
+  onChange: (value: string | undefined) => void
+}) {
+  const { t } = useTranslation()
+  const values = useLookup(list)
+  const id = `filter-${list}`
+  return (
+    <Field>
+      <FieldLabel htmlFor={id}>{t(label)}</FieldLabel>
+      <Select value={value ?? ANY} onValueChange={(v) => onChange(v === ANY ? undefined : v)}>
+        <SelectTrigger id={id} className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectGroup>
+            <SelectItem value={ANY}>{t('customers.any')}</SelectItem>
+            {values.data?.map((v) => (
+              <SelectItem key={v.id} value={v.id}>
+                {v.name}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+    </Field>
+  )
+}
+
+function CountryFilter({ value, onChange }: { value: string | undefined; onChange: (v: string | undefined) => void }) {
+  const { t } = useTranslation()
+  const countries = useLookup('country')
+  const options = (countries.data ?? [])
+    .filter((c) => c.code)
+    .map((c) => ({ value: c.code!, label: countryName(c.code), keywords: [c.code!, c.name] }))
+    .sort((a, b) => a.label.localeCompare(b.label))
+  return (
+    <Field>
+      <FieldLabel htmlFor="filter-country">{t('customers.fields.country')}</FieldLabel>
+      <Combobox id="filter-country" options={options} value={value} onChange={onChange} placeholder={t('customers.any')} />
+    </Field>
+  )
+}
+
+function OwnerFilter({ value, onChange }: { value: string | undefined; onChange: (v: string | undefined) => void }) {
+  const { t } = useTranslation()
+  const users = useActiveUsers(true)
+  const options = (users.data ?? []).map((u) => ({ value: u.id, label: u.name || u.email, keywords: [u.email] }))
+  return (
+    <Field>
+      <FieldLabel htmlFor="filter-owner">{t('customers.fields.owner')}</FieldLabel>
+      <Combobox id="filter-owner" options={options} value={value} onChange={onChange} placeholder={t('customers.any')} />
+    </Field>
+  )
+}

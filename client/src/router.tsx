@@ -1,5 +1,5 @@
 import { createBrowserRouter } from 'react-router'
-import { RequireAuth } from '@/components/auth/require-auth'
+import { FullPageSpinner, RequireAuth } from '@/components/auth/require-auth'
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { RouteError } from '@/components/route-error'
@@ -12,6 +12,8 @@ export const router = createBrowserRouter([
   {
     // Outermost boundary: anything a layout throws gets a full-page error.
     errorElement: <RouteError fullPage />,
+    // Shown while the first page's lazy chunk loads.
+    hydrateFallbackElement: <FullPageSpinner />,
     children: [
       // Public. Paths are fixed by the server's emails: /reset-password, /accept-invite.
       {
@@ -34,7 +36,14 @@ export const router = createBrowserRouter([
               {
                 // Page errors render inside the shell, so the menu stays usable.
                 errorElement: <RouteError />,
-                children: [{ index: true, lazy: page(() => import('@/pages/dashboard')) }],
+                children: [
+                  { index: true, lazy: page(() => import('@/pages/dashboard')) },
+                  { path: 'profile', lazy: page(() => import('@/pages/profile')) },
+                  { path: 'customers', lazy: page(() => import('@/pages/customers')) },
+                  { path: 'customers/new', lazy: page(() => import('@/pages/customers/customer-form')) },
+                  { path: 'customers/:id', lazy: page(() => import('@/pages/customers/customer-page')) },
+                  { path: 'customers/:id/edit', lazy: page(() => import('@/pages/customers/customer-form')) },
+                ],
               },
             ],
           },

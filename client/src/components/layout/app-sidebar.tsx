@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { LayoutDashboardIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
+import { LayoutDashboardIcon, ContactRoundIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useMatch } from 'react-router'
 import {
@@ -24,7 +24,10 @@ interface NavItem {
 }
 
 // Modules are added here as they are built.
-const NAV: NavItem[] = [{ to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon }]
+const NAV: NavItem[] = [
+  { to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon },
+  { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, permission: 'customer.read' },
+]
 
 export function AppSidebar() {
   const { t } = useTranslation()
