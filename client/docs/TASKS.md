@@ -3,7 +3,7 @@
 A task is ticked `[x]` only after it is built **and** checked: typecheck, lint, tests, build, and a look in the browser (desktop + mobile, English + 中文).
 `[~]` = built and passing typecheck/lint/tests/build, browser check still to do.
 
-Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (layout, 45px top bar, 4px radius, 32px controls). Colors come from the old app instead: slate top bar and side menu, `#3C83F6` brand (`src/index.css`). Light theme only.
+Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (layout, 45px top bar, 4px radius, 32px controls). Colors: `src/index.css` (dark slate `#263040` top bar and side menu, neutral off-white page, white panels, one calm blue for actions, six muted tones in `src/lib/tone.ts`). Light theme only.
 
 Stack: React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/ui (Radix, Nova), React Router 8, TanStack Query 5, TanStack Table, React Hook Form + Zod, i18next (English / 简体中文), sonner, Vitest.
 API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for reference: `D:\Vraj\TopCity Light(vercel)`.
@@ -17,7 +17,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 ## Task 1: Foundation
 - [x] Path alias `@/`, Vite `/api` proxy to the server
 - [x] shadcn/ui init (Radix, Nova, lucide), base components added
-- [x] Theme: colors from the old app (`#3C83F6` brand, slate top bar and side menu), filled grey inputs, 4px radius, Chinese font stack; dark mode removed
+- [x] Theme: dark slate bars on a light neutral page, white outlined inputs, 4px radius, Chinese font stack; dark mode removed
 - [x] i18n: English + Simplified Chinese, type-safe keys, saved choice, `<html lang>` updates
 - [x] API client: response envelope, `ApiError`, translated message for every server `errorCode`
 - [x] Global error handling: toast on failed mutations / background refetches, no retry on 4xx, route error boundaries (full page + inside the shell, request ID shown)
@@ -46,7 +46,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] Login history: result, method, device, location; cursor-paged ("Load more" not seen yet: fewer than 20 rows)
 
 ## Task 4: Customers list
-- [x] Table `/customers` with search (3+ characters, debounced), filters (type, source, grade, business type, country, owner, created dates), sort, cursor paging ("Load more"), total count; all state in the URL
+- [x] Table `/customers` with search (3+ characters, debounced), filters (type, source, grade, business type, country, owner, created dates), sort, numbered pages with rows per page, sort and filter from the column titles, whole row opens the customer, total count; all state in the URL
 - [x] Mobile card layout
 - [x] Rows open the customer page
 - [x] Bulk actions: transfer, delete (permanent), offered per permission, with done / skipped counts
@@ -65,7 +65,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] CSV export of the current search and filters
 
 ## Task 7: Products
-- [x] Catalog `/products`: search (name or SKU), Active / Inactive / All, "Load more", all in the URL; create, edit (duplicate SKU shown on the field), make inactive, delete
+- [x] Catalog `/products`: search (name or SKU), Active / Inactive / All, numbered pages with rows per page, sort from the column titles (image, name, description, SKU, last modified), all in the URL; create, edit (duplicate SKU shown on the field), make inactive, delete
 - [x] Product image upload (Google Drive) on `/products/:id`: upload, replace, remove; "Drive not connected" answered with a link to Settings
 - [~] Customers of a product on `/products/:id`. Browser: empty state only (a test customer would use up a customer code)
 
@@ -82,7 +82,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] Departments removed (client and server, 2026-12-22)
 
 ## Task 10: Audit log
-- [x] `/audit`: filter by action, record type, user and dates (in the URL); each entry reads as a sentence ("Admin changed Role \"Manager\""); opening it shows the changed fields with plain labels and names instead of ids; IP and ids under "Technical details"; "Load more"
+- [x] `/audit`: filter by action, record type, user and dates (in the URL); each entry reads as a sentence ("Admin changed Role \"Manager\""); opening it shows the changed fields with plain labels and names instead of ids; IP and ids under "Technical details"; numbered pages
 
 ## Task 11: Dashboard
 - [x] Cards: customers, new this month, my customers, active team members; recently active customers; recent changes (audit.view). Each shown only with its permission
