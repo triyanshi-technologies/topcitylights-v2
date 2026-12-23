@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { z } from 'zod'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { fieldError, newPasswordSchema } from '@/lib/validation'
 import { PasswordInput } from './password-input'
@@ -40,12 +40,8 @@ export function SetPasswordForm({
 
         <Field data-invalid={!!errors.password}>
           <FieldLabel htmlFor="password">{t('auth.newPassword')}</FieldLabel>
-          <PasswordInput id="password" autoComplete="new-password" autoFocus aria-invalid={!!errors.password} {...form.register('password')} />
-          {errors.password ? (
-            <FieldError>{fieldError(t, errors.password)}</FieldError>
-          ) : (
-            <FieldDescription>{t('auth.passwordHint')}</FieldDescription>
-          )}
+          <PasswordInput id="password" autoComplete="new-password" placeholder={t('auth.passwordHint')} autoFocus aria-invalid={!!errors.password} {...form.register('password')} />
+          <FieldError>{fieldError(t, errors.password)}</FieldError>
         </Field>
 
         <Field data-invalid={!!errors.confirm}>

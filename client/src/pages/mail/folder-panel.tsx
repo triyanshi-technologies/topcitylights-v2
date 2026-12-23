@@ -22,7 +22,8 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { addFolder, addLabel, inView, labelView, ME, partiesOf, type BuiltInView, type Folder, type Label, type MailQuery, type Message } from '@/lib/mail'
-import { SAMPLE_OWNERS } from '@/lib/mail-sample'
+import { SAMPLE_ACCOUNTS, SAMPLE_OWNERS } from '@/lib/mail-sample'
+import { useCurrentUser } from '@/lib/auth'
 import { matchScore } from '@/lib/search'
 import { cn } from '@/lib/utils'
 
@@ -57,6 +58,9 @@ export function FolderPanel({
   onChange: (changes: Record<string, string | undefined>) => void
 }) {
   const { t } = useTranslation()
+  const { email } = useCurrentUser()
+  // The signed-in user is "Me", not a second time by name.
+  const others = SAMPLE_OWNERS.filter((o) => SAMPLE_ACCOUNTS.some((a) => a.ownerId === o.id && a.email !== email))
 
   /** A folder starts clean: search, filters and contact belong to the list you leave. */
   const openView = (view: string, contact?: string) =>
@@ -86,7 +90,7 @@ export function FolderPanel({
           <SelectContent>
             <SelectGroup>
               <SelectItem value={ME}>{t('mail.me')}</SelectItem>
-              {SAMPLE_OWNERS.map((o) => (
+              {others.map((o) => (
                 <SelectItem key={o.id} value={o.id}>
                   {o.name}
                 </SelectItem>

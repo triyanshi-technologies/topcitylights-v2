@@ -31,6 +31,7 @@ cp .env.example .env          # fill in DATABASE_URL, APP_URL, WEB_ORIGIN, ENCRY
 npm install
 npm run db:migrate            # applies every migration
 SEED_ADMIN_EMAIL=you@company.com npm run seed   # built-in roles, dropdown lists, and an invited first admin
+npm run seed:demo             # optional: a sales team, the product catalog and customers with a history
 npm run start:dev
 
 # Web app, on http://localhost:5173
@@ -42,6 +43,8 @@ npm run dev
 The web app calls the API through `/api`, which Vite proxies to `http://localhost:3000` (set `VITE_API_PROXY` to change it). In production, serve the API on the same origin under `/api`, or set `VITE_API_URL` to its address.
 
 `npm run seed` is safe to run again: it re-syncs the built-in roles from code (`server/src/rbac/permissions.ts`) and only fills empty dropdown lists. It creates the admin in `SEED_ADMIN_EMAIL` if no user has that email yet, and prints a link to set its password. Without `RESEND_API_KEY`, emails are written to the API log instead of being sent.
+
+`npm run seed:demo` is for development. It fills a CRM that has no customers and no products yet, and does nothing otherwise. The products are the real catalog of topcitylights.com; the customers are fictional (`server/src/seed-demo-data.ts`). Set `SEED_DEMO_PASSWORD` to sign in as the sales team, for example `li.wei@topcitylights.com`; without it they have no password. The audit log keeps the rows it writes, even if the customers are deleted later.
 
 ## Tests and checks
 
@@ -55,7 +58,7 @@ The web app calls the API through `/api`, which Vite proxies to `http://localhos
 
 The e2e suites run the API against the database in `TEST_DATABASE_URL`, which they **wipe and rebuild** on every run. They refuse to start if it is the same database as `DATABASE_URL`.
 
-The client's locale test also enforces two text rules: headings and subheadings (keys ending in `title` or `description`) never end with a full stop, and English text uses straight quotes. Every English key must exist in Chinese.
+The client's locale test also enforces two text rules: headings and subheadings (keys ending in `title` or `description`) never end with a full stop, and neither does any other text of one sentence. English text uses straight quotes. Every English key must exist in Chinese.
 
 ## Roles and permissions
 

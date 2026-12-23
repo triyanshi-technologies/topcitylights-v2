@@ -9,7 +9,7 @@ import { Combobox } from '@/components/combobox'
 import { LoadError, RowsSkeleton } from '@/components/list-states'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { api, ApiError, errorMessage } from '@/lib/api'
@@ -127,13 +127,9 @@ function CompanyForm({ settings }: { settings: CompanySettings }) {
                 {/^https:\/\/\S+$/i.test(logoUrl) && (
                   <img src={logoUrl} alt="" className="h-8 w-auto max-w-40 shrink-0 rounded-md border bg-white object-contain" />
                 )}
-                <Input id="company-logoUrl" type="url" placeholder="https://" aria-invalid={!!errors.logoUrl} {...form.register('logoUrl')} />
+                <Input id="company-logoUrl" type="url" placeholder={t('settings.company.logoHint')} aria-invalid={!!errors.logoUrl} {...form.register('logoUrl')} />
               </div>
-              {errors.logoUrl ? (
-                <FieldError>{fieldError(t, errors.logoUrl)}</FieldError>
-              ) : (
-                <FieldDescription>{t('settings.company.logoHint')}</FieldDescription>
-              )}
+              <FieldError>{fieldError(t, errors.logoUrl)}</FieldError>
             </Field>
           </FieldGroup>
         </CardContent>
@@ -233,7 +229,6 @@ function TimezoneField({ control }: { control: Control<Values> }) {
             onChange={(v) => field.onChange(v ?? field.value)}
             placeholder={t('settings.company.timezone')}
           />
-          <FieldDescription>{t('settings.company.timezoneHint')}</FieldDescription>
         </Field>
       )}
     />

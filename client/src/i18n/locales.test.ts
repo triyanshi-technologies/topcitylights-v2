@@ -26,6 +26,14 @@ describe.each([
     expect(offenders).toEqual([])
   })
 
+  it('single sentences have no trailing full stop', () => {
+    const offenders = flatten(locale as Tree)
+      // affixRule lists allowed characters: its dot is one of them. Several sentences keep their stops.
+      .filter(([k, v]) => !k.endsWith('.affixRule') && /[.。]$/.test(v) && !/[.?!]\s|[。？！]./.test(v.replace(/e\.g\. /g, '')))
+      .map(([k]) => k)
+    expect(offenders).toEqual([])
+  })
+
   it('has every English key', () => {
     // Plural forms differ by language (English _one/_other, Chinese _other only).
     const base = (k: string) => k.replace(/_(zero|one|two|few|many|other)$/, '')

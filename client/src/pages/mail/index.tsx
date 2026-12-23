@@ -1,5 +1,5 @@
 import { LockIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { toast } from 'sonner'
@@ -15,9 +15,9 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
-import { useCan } from '@/lib/auth'
+import { useCan, useCurrentUser } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
-import { accountsOf, deleteForever, formatAddress, inMailboxes, ME, patchMessages, readMailQuery, replyFields, signatureBlock, useMail, type Message, type ReplyMode } from '@/lib/mail'
+import { accountsOf, deleteForever, formatAddress, inMailboxes, mailboxesFor, ME, patchMessages, readMailQuery, replyFields, signatureBlock, useMail, type Message, type ReplyMode } from '@/lib/mail'
 import { SAMPLE_ACCOUNTS } from '@/lib/mail-sample'
 import { ComposeDialog, type ComposeStart } from './compose'
 import { FolderPanel } from './folder-panel'
@@ -25,8 +25,6 @@ import { MessageList } from './message-list'
 import { MessageView } from './message-view'
 import { MailSettingsDialog } from './settings-dialog'
 
-const MY_ACCOUNTS = SAMPLE_ACCOUNTS.filter((a) => a.ownerId === ME)
-const MY_EMAILS: ReadonlySet<string> = new Set(MY_ACCOUNTS.map((a) => a.email))
 const ALL_EMAILS: ReadonlySet<string> = new Set(SAMPLE_ACCOUNTS.map((a) => a.email))
 
 /** What every part of the page can do with messages. */
@@ -45,7 +43,10 @@ export default function MailPage() {
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const { messages: all, folders, labels, signature } = useMail()
-  const newMail = (to = ''): ComposeStart => ({ accountId: MY_ACCOUNTS[0].id, to: to ? [{ name: '', email: to }] : [], cc: [], bcc: [], subject: '', body: signatureBlock(signature), attachments: [] })
+  const { email } = useCurrentUser()
+  const allAccounts = useMemo(() => mailboxesFor(SAMPLE_ACCOUNTS, email), [email])
+  const myAccounts = allAccounts.filter((a) => a.ownerId === ME)
+  const newMail = (to = ''): ComposeStart => ({ accountId: myAccounts[0].id, to: to ? [{ name: '', email: to }] : [], cc: [], bcc: [], subject: '', body: signatureBlock(signature), attachments: [] })
   // `?to=` (from a customer's Mail tab) opens a new email to that address.
   const [compose, setCompose] = useState<ComposeStart | null>(() => (params.get('to') ? newMail(params.get('to')!) : null))
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -60,7 +61,7 @@ export default function MailPage() {
 
   const query = readMailQuery(params, canReadOthers)
   // Every mailbox of the chosen salesperson for the account picker; the lists also follow the picked account.
-  const accounts = accountsOf(SAMPLE_ACCOUNTS, { owner: query.owner })
+  const accounts = accountsOf(allAccounts, { owner: query.owner })
   const messages = inMailboxes(all, accountsOf(accounts, query))
   const message = id ? messages.find((m) => m.id === id) : undefined
 
@@ -86,8 +87,8 @@ export default function MailPage() {
         : t('mail.replyIntro', { from: m.from.name || m.from.email, date: formatDateTime(m.date) })
     const quoted = mode === 'forward' ? m.body : m.body.replace(/^/gm, '> ')
     setCompose({
-      accountId: MY_ACCOUNTS.find((a) => a.id === m.accountId)?.id ?? MY_ACCOUNTS[0].id,
-      ...replyFields(m, mode, MY_EMAILS),
+      accountId: myAccounts.find((a) => a.id === m.accountId)?.id ?? myAccounts[0].id,
+      ...replyFields(m, mode, new Set(myAccounts.map((a) => a.email))),
       bcc: [],
       body: `${signatureBlock(signature)}\n\n${intro}\n${quoted}`,
       attachments: mode === 'forward' ? m.attachments : [],
@@ -171,7 +172,7 @@ export default function MailPage() {
       {compose && (
         <ComposeDialog
           start={compose}
-          accounts={MY_ACCOUNTS}
+          accounts={myAccounts}
           onClose={() => {
             setCompose(null)
             if (params.has('to')) update({ to: undefined }, true)

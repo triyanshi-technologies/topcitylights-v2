@@ -5,10 +5,10 @@ import { ListEmpty } from '@/components/list-states'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { useCan } from '@/lib/auth'
+import { useCan, useCurrentUser } from '@/lib/auth'
 import type { Customer } from '@/lib/customers'
 import { formatRelative } from '@/lib/format'
-import { accountsOf, inMailboxes, isOutgoing, ME, messagesWith, useMail } from '@/lib/mail'
+import { accountsOf, inMailboxes, isOutgoing, mailboxesFor, ME, messagesWith, useMail } from '@/lib/mail'
 import { SAMPLE_ACCOUNTS } from '@/lib/mail-sample'
 import { cn } from '@/lib/utils'
 
@@ -16,10 +16,11 @@ import { cn } from '@/lib/utils'
 export function MailTab({ customer }: { customer: Customer }) {
   const { t } = useTranslation()
   const can = useCan()
+  const { email } = useCurrentUser()
   const { messages } = useMail()
   const others = can('mail.read_others')
   const emails = customer.contacts.flatMap((c) => (c.email ? [c.email] : []))
-  const list = messagesWith(inMailboxes(messages, accountsOf(SAMPLE_ACCOUNTS, { owner: others ? undefined : ME })), emails)
+  const list = messagesWith(inMailboxes(messages, accountsOf(mailboxesFor(SAMPLE_ACCOUNTS, email), { owner: others ? undefined : ME })), emails)
   const to = customer.contacts.find((c) => c.isPrimary && c.email)?.email ?? emails[0]
 
   return (

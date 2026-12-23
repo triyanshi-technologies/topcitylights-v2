@@ -8,7 +8,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { deviceName, locationLabel } from '@/lib/account'
@@ -97,15 +97,11 @@ export function ProfileTab() {
                   id="avatarUrl"
                   type="url"
                   inputMode="url"
-                  placeholder="https://"
+                  placeholder={t('account.avatarHint')}
                   aria-invalid={!!errors.avatarUrl}
                   {...form.register('avatarUrl')}
                 />
-                {errors.avatarUrl ? (
-                  <FieldError>{fieldError(t, errors.avatarUrl)}</FieldError>
-                ) : (
-                  <FieldDescription>{t('account.avatarHint')}</FieldDescription>
-                )}
+                <FieldError>{fieldError(t, errors.avatarUrl)}</FieldError>
               </Field>
 
               <p className="text-sm text-muted-foreground">{t('account.emailHint')}</p>

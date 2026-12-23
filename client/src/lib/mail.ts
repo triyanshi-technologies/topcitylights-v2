@@ -99,6 +99,12 @@ export function readMailQuery(p: URLSearchParams, canReadOthers: boolean): MailQ
   }
 }
 
+/** The mailbox with the signed-in user's address is their own, and comes first: new mail is sent from it. */
+export const mailboxesFor = (accounts: Account[], myEmail: string): Account[] => {
+  const mine = accounts.find((a) => a.email === myEmail)
+  return mine ? [{ ...mine, ownerId: ME }, ...accounts.filter((a) => a !== mine)] : accounts
+}
+
 /** The mailboxes the query covers. */
 export const accountsOf = (accounts: Account[], q: Pick<MailQuery, 'owner' | 'account'>) =>
   accounts.filter((a) => (!q.owner || a.ownerId === q.owner) && (!q.account || a.id === q.account))

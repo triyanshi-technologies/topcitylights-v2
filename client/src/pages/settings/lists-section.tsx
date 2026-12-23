@@ -315,12 +315,8 @@ function ValueDialog({
             <div className="grid gap-4 sm:grid-cols-2">
               <Field data-invalid={!!errors.code}>
                 <FieldLabel htmlFor="value-code">{t('settings.lists.code')}</FieldLabel>
-                <Input id="value-code" className="font-mono" aria-invalid={!!errors.code} {...form.register('code')} />
-                {errors.code ? (
-                  <FieldError>{fieldError(t, errors.code)}</FieldError>
-                ) : (
-                  <FieldDescription>{list === 'country' ? t('settings.lists.countryCodeHint') : t('settings.lists.codeHint')}</FieldDescription>
-                )}
+                <Input id="value-code" className="font-mono placeholder:font-sans" placeholder={list === 'country' ? t('settings.lists.countryCodeHint') : t('settings.lists.codeHint')} aria-invalid={!!errors.code} {...form.register('code')} />
+                <FieldError>{fieldError(t, errors.code)}</FieldError>
               </Field>
               <Field data-invalid={!!errors.sortOrder}>
                 <FieldLabel htmlFor="value-order">{t('settings.lists.order')}</FieldLabel>

@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Spinner } from '@/components/ui/spinner'
 import { SESSIONS_KEY } from '@/lib/account'
 import { api, ApiError, errorMessage } from '@/lib/api'
@@ -85,7 +85,7 @@ function ChangePasswordCard() {
               <Alert variant="destructive">
                 <CircleAlertIcon />
                 <AlertDescription>
-                  {errorMessage(change.error)}
+                  {errorMessage(change.error)}{' '}
                   {notSet && (
                     <Link to="/forgot-password" className="font-medium text-primary hover:underline">
                       {t('account.setPasswordByEmail')}
@@ -106,12 +106,8 @@ function ChangePasswordCard() {
             </Field>
             <Field data-invalid={!!errors.password}>
               <FieldLabel htmlFor="newPassword">{t('auth.newPassword')}</FieldLabel>
-              <PasswordInput id="newPassword" autoComplete="new-password" aria-invalid={!!errors.password} {...form.register('password')} />
-              {errors.password ? (
-                <FieldError>{fieldError(t, errors.password)}</FieldError>
-              ) : (
-                <FieldDescription>{t('account.newPasswordHint')}</FieldDescription>
-              )}
+              <PasswordInput id="newPassword" autoComplete="new-password" placeholder={t('account.newPasswordHint')} aria-invalid={!!errors.password} {...form.register('password')} />
+              <FieldError>{fieldError(t, errors.password)}</FieldError>
             </Field>
             <Field data-invalid={!!errors.confirm}>
               <FieldLabel htmlFor="confirmPassword">{t('auth.confirmPassword')}</FieldLabel>
