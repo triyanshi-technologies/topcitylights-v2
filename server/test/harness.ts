@@ -9,7 +9,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { PasswordHasher } from '@nestjs/authentication';
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { RateLimitGuard } from '../src/common/rate-limit.guard.js';
 import request from 'supertest';
 import { expect, vi } from 'vitest';
 
@@ -71,7 +71,7 @@ export async function startApp(env: Record<string, string> = {}) {
     .useValue(hasher)
     .overrideProvider(MailTransport)
     .useValue(mail)
-    .overrideGuard(ThrottlerGuard)
+    .overrideGuard(RateLimitGuard)
     .useValue({ canActivate: () => true })
     .compile();
   app = moduleRef.createNestApplication<NestExpressApplication>();

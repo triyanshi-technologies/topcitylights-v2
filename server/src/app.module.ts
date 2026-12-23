@@ -4,7 +4,6 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { AuthenticationModule, google } from '@nestjs/authentication';
 import { AuthorizationModule } from '@nestjs/authorization';
 import { ScheduleModule } from '@nestjs/schedule';
-import { ThrottlerModule } from '@nestjs/throttler';
 import { AccountModule } from './account/account.module.js';
 import { AuditModule } from './audit/audit.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -68,23 +67,6 @@ import { UsersModule } from './users/users.module.js';
     }),
     AuthorizationModule.forRoot(),
     ScheduleModule.forRoot(),
-    // Only applied where ThrottlerGuard is used (the auth routes).
-    // Known limit: in-memory counters, per instance; move to Redis storage when running more than one API instance.
-    ThrottlerModule.forRoot({
-      errorMessage: 'Too many requests. Try again in a minute.',
-      throttlers: [
-        { name: 'ip', ttl: 60_000, limit: 10 },
-        {
-          name: 'email',
-          ttl: 60_000,
-          limit: 10,
-          getTracker: (req) =>
-            typeof req.body?.email === 'string'
-              ? `email:${req.body.email.trim().toLowerCase()}`
-              : req.ip,
-        },
-      ],
-    }),
     PrismaModule,
     AuditModule,
     AuthModule,

@@ -16,7 +16,7 @@ import {
   type SessionRecord,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { RateLimitGuard } from '../common/rate-limit.guard.js';
 import { z } from 'zod';
 import { AppError, ErrorCode } from '../common/errors.js';
 import type { AuthUser } from './auth-user.js';
@@ -37,7 +37,7 @@ export class MeController {
   /** Rate-limited like sign-in: the current password is being guessed otherwise. */
   @Post('password')
   @HttpCode(200)
-  @UseGuards(ThrottlerGuard)
+  @UseGuards(RateLimitGuard)
   async changePassword(
     @CurrentUser() user: AuthUser,
     @CurrentSession() session: SessionRecord,

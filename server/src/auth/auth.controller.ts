@@ -20,7 +20,7 @@ import {
   SignInService,
 } from '@nestjs/authentication';
 import { Can } from '@nestjs/authorization';
-import { ThrottlerGuard } from '@nestjs/throttler';
+import { RateLimitGuard } from '../common/rate-limit.guard.js';
 import { z } from 'zod';
 import { LoginHistoryService } from '../account/login-history.service.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -39,8 +39,8 @@ import {
 } from './schemas.js';
 
 @Controller('auth')
-/** Rate-limited per IP and per email (ThrottlerModule config in AppModule). */
-@UseGuards(ThrottlerGuard)
+/** Rate-limited per IP and per email. */
+@UseGuards(RateLimitGuard)
 export class AuthController {
   private readonly logger = new Logger(AuthController.name);
 
