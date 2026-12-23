@@ -4,7 +4,8 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
+import { PageNav } from '@/components/page-nav'
 import { ProductThumb } from '@/components/product-thumb'
 import {
   AlertDialog,
@@ -21,6 +22,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { useRowLink } from '@/hooks/use-row-link'
 import { api, ApiError } from '@/lib/api'
 import { useCan } from '@/lib/auth'
 import type { CustomerRow } from '@/lib/customers'
@@ -61,7 +63,7 @@ export default function ProductPage() {
   const p = product.data
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <Button variant="ghost" size="sm" className="self-start" asChild>
         <Link to="/products">
           <ArrowLeftIcon data-icon="inline-start" />
@@ -75,7 +77,7 @@ export default function ProductPage() {
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span className="font-mono">{p.sku}</span>
             {p.isActive ? (
-              <Badge className="bg-success/10 text-success">{t('products.status.active')}</Badge>
+              <Badge className="bg-tone-green text-tone-green-fg">{t('products.status.active')}</Badge>
             ) : (
               <Badge variant="outline">{t('products.inactive')}</Badge>
             )}
@@ -232,7 +234,8 @@ function ImageCard({ product: p, manage }: { product: ProductDetail; manage: boo
 /** The customers that have this product, in the user's data scope (GET /customers?productId=). */
 function ProductCustomers({ productId }: { productId: string }) {
   const { t } = useTranslation()
-  const list = usePaged<CustomerRow>(['customers', 'list', 'product', productId], `/customers?productId=${productId}&sort=name&limit=25`)
+  const rowLink = useRowLink()
+  const list = usePaged<CustomerRow>(['customers', 'list', 'product', productId], `/customers?productId=${productId}&sort=name`)
 
   return (
     <Card>
@@ -251,7 +254,7 @@ function ProductCustomers({ productId }: { productId: string }) {
           <>
             <div className="overflow-x-auto rounded-lg border">
               <Table>
-                <TableHeader className="bg-field">
+                <TableHeader className="bg-table-head">
                   <TableRow className="hover:bg-transparent">
                     <TableHead>{t('customers.fields.code')}</TableHead>
                     <TableHead>{t('customers.fields.name')}</TableHead>
@@ -261,8 +264,8 @@ function ProductCustomers({ productId }: { productId: string }) {
                 </TableHeader>
                 <TableBody>
                   {list.items.map((c) => (
-                    <TableRow key={c.id} className="hover:bg-row-hover">
-                      <TableCell className="font-mono text-xs text-muted-foreground">{c.code}</TableCell>
+                    <TableRow key={c.id} className="cursor-pointer hover:bg-row-hover" {...rowLink(`/customers/${c.id}?tab=products`)}>
+                      <TableCell className="font-mono text-xs text-foreground">{c.code}</TableCell>
                       <TableCell className="max-w-64 truncate">
                         <Link to={`/customers/${c.id}?tab=products`} className="font-semibold hover:text-primary hover:underline">
                           {c.name}
@@ -275,7 +278,7 @@ function ProductCustomers({ productId }: { productId: string }) {
                 </TableBody>
               </Table>
             </div>
-            <LoadMore {...list} />
+            <PageNav {...list} />
           </>
         )}
       </CardContent>

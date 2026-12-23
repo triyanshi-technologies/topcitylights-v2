@@ -2,8 +2,10 @@ import { PackageIcon, PlusIcon, SearchIcon, SearchXIcon } from 'lucide-react'
 import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { FilterChips } from '@/components/filter-chips'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
+import { PageNav } from '@/components/page-nav'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -11,12 +13,9 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useCan } from '@/lib/auth'
 import { qs } from '@/lib/format'
 import { usePaged } from '@/lib/paged'
-import { PRODUCTS_KEY, type ProductDetail } from '@/lib/products'
+import { PRODUCT_SORTS, PRODUCT_STATUSES, PRODUCTS_KEY, type ProductDetail } from '@/lib/products'
 import { ProductDialog } from './product-dialog'
 import { ProductCards, ProductTable } from './product-list'
-
-const STATUSES = ['active', 'inactive', 'all'] as const
-type Status = (typeof STATUSES)[number]
 
 /** The catalog. Search and the active filter live in the URL. Anyone signed in may browse it. */
 export default function ProductsPage() {
@@ -25,18 +24,24 @@ export default function ProductsPage() {
   const isMobile = useIsMobile()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const status: Status = STATUSES.find((s) => s === params.get('status')) ?? 'active'
+  const status = PRODUCT_STATUSES.find((s) => s === params.get('status')) ?? 'active'
+  const sort = PRODUCT_SORTS.find((s) => s === params.get('sort')) ?? 'name'
+  const dir = (['asc', 'desc'] as const).find((d) => d === params.get('dir'))
   const [search, setSearch] = useState(params.get('q') ?? '')
   // Typing filters as it goes; the URL keeps the last search for reloads and links.
   const q = useDeferredValue(search.trim())
   const [creating, setCreating] = useState(false)
 
-  const set = (key: string, value: string | undefined) =>
+  /** One URL change; empty values are removed. */
+  const update = (changes: Record<string, string | undefined>) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (value) next.set(key, value)
-        else next.delete(key)
+        for (const [k, v] of Object.entries(changes)) {
+          if (v) next.set(k, v)
+          else next.delete(k)
+        }
+        next.delete('page')
         return next
       },
       { replace: true },
@@ -44,7 +49,8 @@ export default function ProductsPage() {
 
   const list = usePaged<ProductDetail>(
     [...PRODUCTS_KEY, 'list'],
-    `/products${qs({ q, active: status === 'all' ? undefined : status === 'active', limit: 25 })}`,
+    `/products${qs({ q, active: status === 'all' ? undefined : status === 'active', sort, dir })}`,
+    { inUrl: true },
   )
 
   return (
@@ -72,7 +78,7 @@ export default function ProductsPage() {
             value={search}
             onChange={(e) => {
               setSearch(e.target.value)
-              set('q', e.target.value.trim() || undefined)
+              update({ q: e.target.value.trim() || undefined })
             }}
             placeholder={t('products.searchPlaceholder')}
             aria-label={t('products.searchPlaceholder')}
@@ -82,16 +88,30 @@ export default function ProductsPage() {
           type="single"
           variant="outline"
           value={status}
-          onValueChange={(v) => v && set('status', v === 'active' ? undefined : v)}
+          onValueChange={(v) => v && update({ status: v === 'active' ? undefined : v })}
           aria-label={t('products.statusLabel')}
         >
-          {STATUSES.map((s) => (
+          {PRODUCT_STATUSES.map((s) => (
             <ToggleGroupItem key={s} value={s}>
               {t(`products.status.${s}`)}
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
       </div>
+
+      {/* "Active" is the usual view and "All" hides nothing: only "Inactive" counts as a filter. */}
+      <FilterChips
+        chips={[
+          ...(q ? [{ key: 'q', label: t('common.search'), value: q, onRemove: () => { setSearch(''); update({ q: undefined }) } }] : []),
+          ...(status === 'inactive'
+            ? [{ key: 'status', label: t('products.fields.status'), value: t('products.status.inactive'), onRemove: () => update({ status: undefined }) }]
+            : []),
+        ]}
+        onClear={() => {
+          setSearch('')
+          update({ q: undefined, status: undefined })
+        }}
+      />
 
       {list.isPending ? (
         <RowsSkeleton rows={8} />
@@ -105,8 +125,8 @@ export default function ProductsPage() {
         )
       ) : (
         <>
-          {isMobile ? <ProductCards items={list.items} /> : <ProductTable items={list.items} />}
-          <LoadMore {...list} />
+          {isMobile ? <ProductCards items={list.items} /> : <ProductTable items={list.items} sort={sort} dir={dir} onQuery={update} />}
+          <PageNav {...list} />
         </>
       )}
 
