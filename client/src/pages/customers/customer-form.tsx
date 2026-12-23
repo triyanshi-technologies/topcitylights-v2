@@ -146,7 +146,7 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
   const props = { control: form.control, register: form.register, errors }
 
   return (
-    <form noValidate className="mx-auto flex w-full max-w-4xl flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
+    <form noValidate className="flex w-full flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
       <PageHeader
         className="mb-0"
         title={editing ? t('customers.form.editTitle') : t('customers.form.newTitle')}
@@ -195,7 +195,7 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
         </Field>
       </Section>
 
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-5">
+      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-5">
         <Button type="button" variant="outline" asChild>
           <Link to={back}>{t('common.cancel')}</Link>
         </Button>

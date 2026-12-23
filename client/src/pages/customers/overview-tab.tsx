@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import type { Customer } from '@/lib/customers'
 import { countryName, formatDateTime } from '@/lib/format'
+import { TONES, type Tone } from '@/lib/tone'
+import { cn } from '@/lib/utils'
 
 type Row = [ParseKeys, React.ReactNode]
 
@@ -13,9 +15,10 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
   const { t } = useTranslation()
   const address = [c.address, c.city, c.state, c.postalCode, countryName(c.countryCode)].filter(Boolean).join(', ')
 
-  const groups: { title: ParseKeys; rows: Row[] }[] = [
+  const groups: { title: ParseKeys; tone: Tone; rows: Row[] }[] = [
     {
       title: 'customers.form.basicsTitle',
+      tone: 'blue',
       rows: [
         ['customers.fields.type', c.type?.name],
         ['customers.fields.grade', c.grade?.name],
@@ -29,6 +32,7 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
     },
     {
       title: 'customers.form.contactTitle',
+      tone: 'teal',
       rows: [
         ['customers.fields.email', c.email && <a href={`mailto:${c.email}`} className="text-primary hover:underline">{c.email}</a>],
         ['customers.fields.phone', c.phone && <a href={`tel:${c.phone}`} className="text-primary hover:underline">{c.phone}</a>],
@@ -43,9 +47,10 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
         ],
       ],
     },
-    { title: 'customers.form.addressTitle', rows: [['customers.fields.address', address]] },
+    { title: 'customers.form.addressTitle', tone: 'amber', rows: [['customers.fields.address', address]] },
     {
       title: 'customers.form.moreTitle',
+      tone: 'violet',
       rows: [
         ['customers.fields.bankName', c.bankName],
         ['customers.fields.bankAccount', c.bankAccount],
@@ -54,11 +59,11 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
   ]
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
       {groups.map((g) => (
-        <Card key={g.title}>
-          <CardHeader>
-            <CardTitle>{t(g.title)}</CardTitle>
+        <Card key={g.title} className="pt-0">
+          <CardHeader className={cn('border-b py-2.5!', TONES[g.tone].soft)}>
+            <CardTitle className={TONES[g.tone].icon}>{t(g.title)}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-[minmax(6rem,auto)_1fr] gap-x-4 gap-y-2 text-sm">
@@ -72,7 +77,7 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
           </CardContent>
         </Card>
       ))}
-      <Card className="md:col-span-2">
+      <Card className="col-span-full">
         <CardHeader>
           <CardTitle>{t('customers.fields.notes')}</CardTitle>
         </CardHeader>

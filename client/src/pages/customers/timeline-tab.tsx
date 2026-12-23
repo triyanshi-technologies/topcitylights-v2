@@ -18,11 +18,12 @@ import {
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { DateTimePicker } from '@/components/date-picker'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
+import { PageNav } from '@/components/page-nav'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -39,32 +40,28 @@ import {
   type NoteKind,
   type TimelineEvent,
 } from '@/lib/customers'
-import { countryName, formatDateTime, formatRelative } from '@/lib/format'
+import { countryName, dayOf, formatDateTime, formatRelative, minuteOf } from '@/lib/format'
 import { usePaged } from '@/lib/paged'
+import { TONES, type Tone } from '@/lib/tone'
+import { cn } from '@/lib/utils'
 
-const KINDS: Record<EventKind, { icon: LucideIcon; label: ParseKeys }> = {
-  NOTE: { icon: StickyNoteIcon, label: 'customers.timeline.kinds.NOTE' },
-  CALL: { icon: PhoneIcon, label: 'customers.timeline.kinds.CALL' },
-  MEETING: { icon: UsersIcon, label: 'customers.timeline.kinds.MEETING' },
-  VISIT: { icon: MapPinIcon, label: 'customers.timeline.kinds.VISIT' },
-  CREATED: { icon: PlusCircleIcon, label: 'customers.timeline.kinds.CREATED' },
-  IMPORTED: { icon: UploadIcon, label: 'customers.timeline.kinds.IMPORTED' },
-  UPDATED: { icon: FilePenLineIcon, label: 'customers.timeline.kinds.UPDATED' },
-  OWNER_CHANGED: { icon: ArrowRightLeftIcon, label: 'customers.timeline.kinds.OWNER_CHANGED' },
+const KINDS: Record<EventKind, { icon: LucideIcon; tone: Tone; label: ParseKeys }> = {
+  NOTE: { icon: StickyNoteIcon, tone: 'amber', label: 'customers.timeline.kinds.NOTE' },
+  CALL: { icon: PhoneIcon, tone: 'teal', label: 'customers.timeline.kinds.CALL' },
+  MEETING: { icon: UsersIcon, tone: 'violet', label: 'customers.timeline.kinds.MEETING' },
+  VISIT: { icon: MapPinIcon, tone: 'rose', label: 'customers.timeline.kinds.VISIT' },
+  CREATED: { icon: PlusCircleIcon, tone: 'green', label: 'customers.timeline.kinds.CREATED' },
+  IMPORTED: { icon: UploadIcon, tone: 'green', label: 'customers.timeline.kinds.IMPORTED' },
+  UPDATED: { icon: FilePenLineIcon, tone: 'blue', label: 'customers.timeline.kinds.UPDATED' },
+  OWNER_CHANGED: { icon: ArrowRightLeftIcon, tone: 'blue', label: 'customers.timeline.kinds.OWNER_CHANGED' },
 }
 const isNote = (k: EventKind): k is NoteKind => (NOTE_KINDS as readonly string[]).includes(k)
 
 const eventsKey = (id: string) => [...CUSTOMERS_KEY, 'events', id] as const
 
-/** `datetime-local` value for now, in local time (its max: notes are never in the future). */
-const localNow = () => {
-  const d = new Date()
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
-}
-
 export function TimelineTab({ customer, canEdit }: { customer: Customer; canEdit: boolean }) {
   const { t } = useTranslation()
-  const events = usePaged<TimelineEvent>(eventsKey(customer.id), `/customers/${customer.id}/events?limit=25`)
+  const events = usePaged<TimelineEvent>(eventsKey(customer.id), `/customers/${customer.id}/events`)
 
   return (
     <div className="flex flex-col gap-4">
@@ -87,7 +84,7 @@ export function TimelineTab({ customer, canEdit }: { customer: Customer; canEdit
                   <EventItem key={e.id} event={e} customerId={customer.id} canEdit={canEdit} />
                 ))}
               </ol>
-              <LoadMore {...events} />
+              <PageNav {...events} />
             </>
           )}
         </CardContent>
@@ -113,6 +110,11 @@ function NoteComposer({ customerId }: { customerId: string }) {
   const [kind, setKind] = useState<NoteKind>('NOTE')
   const [body, setBody] = useState('')
   const [at, setAt] = useState('')
+  // Notes are never in the future (the server refuses them).
+  const pickAt = (value: string) => {
+    const now = minuteOf(new Date())
+    setAt(value > now ? now : value)
+  }
 
   const add = useMutation({
     mutationFn: () => api.post(`/customers/${customerId}/notes`, { kind, body: body.trim(), ...(at && { at: new Date(at).toISOString() }) }),
@@ -175,7 +177,7 @@ function NoteComposer({ customerId }: { customerId: string }) {
                 <CalendarClockIcon className="size-3.5" aria-hidden />
                 {t('customers.timeline.when')}
               </FieldLabel>
-              <Input id="note-at" type="datetime-local" max={localNow()} value={at} onChange={(e) => setAt(e.target.value)} />
+              <DateTimePicker id="note-at" max={dayOf(new Date())} value={at} onChange={pickAt} className="w-60" />
             </Field>
             <Button type="submit" disabled={!body.trim() || add.isPending}>
               {add.isPending && <Spinner data-icon="inline-start" />}
@@ -194,7 +196,7 @@ function EventItem({ event: e, customerId, canEdit }: { event: TimelineEvent; cu
   const refresh = useRefresh(customerId)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(e.body ?? '')
-  const { icon: Icon, label } = KINDS[e.kind] ?? KINDS.UPDATED
+  const { icon: Icon, tone, label } = KINDS[e.kind] ?? KINDS.UPDATED
   const mine = canEdit && isNote(e.kind) && e.actor?.id === me.id
 
   const save = useMutation({
@@ -214,7 +216,7 @@ function EventItem({ event: e, customerId, canEdit }: { event: TimelineEvent; cu
 
   return (
     <li className="relative flex gap-3">
-      <span className="z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border bg-background text-muted-foreground">
+      <span className={cn('z-[1] flex size-8 shrink-0 items-center justify-center rounded-full border', TONES[tone].soft, TONES[tone].icon)}>
         <Icon className="size-4" />
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1 pt-1">

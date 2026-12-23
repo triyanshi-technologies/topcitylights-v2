@@ -3,7 +3,8 @@ import { PackageIcon, PencilIcon, PlusIcon, SearchIcon, Trash2Icon } from 'lucid
 import { useDeferredValue, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
+import { PageNav } from '@/components/page-nav'
 import { ProductThumb } from '@/components/product-thumb'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -34,7 +35,7 @@ function useRefresh(customerId: string) {
 
 export function ProductsTab({ customer, canEdit }: { customer: Customer; canEdit: boolean }) {
   const { t } = useTranslation()
-  const links = usePaged<CustomerProduct>(linksKey(customer.id), `/customers/${customer.id}/products?limit=50`)
+  const links = usePaged<CustomerProduct>(linksKey(customer.id), `/customers/${customer.id}/products`, { limit: 50 })
   const refresh = useRefresh(customer.id)
   const [adding, setAdding] = useState(false)
   const [noteFor, setNoteFor] = useState<CustomerProduct | null>(null)
@@ -80,7 +81,7 @@ export function ProductsTab({ customer, canEdit }: { customer: Customer; canEdit
                         {l.product.name}
                         {!l.product.isActive && <Badge variant="outline">{t('customers.products.inactive')}</Badge>}
                       </span>
-                      <span className="font-mono text-xs text-muted-foreground">{l.product.sku}</span>
+                      <span className="font-mono text-sm">{l.product.sku}</span>
                       {l.note && <p className="text-sm whitespace-pre-wrap">{l.note}</p>}
                     </div>
                     {canEdit && (
@@ -110,7 +111,7 @@ export function ProductsTab({ customer, canEdit }: { customer: Customer; canEdit
                 </li>
               ))}
             </ul>
-            <LoadMore {...links} />
+            <PageNav {...links} />
           </>
         )}
       </CardContent>
@@ -144,7 +145,7 @@ function AddProductsDialog({
   const q = useDeferredValue(search.trim())
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [note, setNote] = useState('')
-  const products = usePaged<Product>(['products', 'picker'], `/products${qs({ q, active: true, limit: 25 })}`)
+  const products = usePaged<Product>(['products', 'picker'], `/products${qs({ q, active: true })}`)
 
   const add = useMutation({
     mutationFn: () =>
@@ -209,7 +210,7 @@ function AddProductsDialog({
                       <ProductThumb product={p} />
                       <span className="flex min-w-0 flex-col">
                         <span className="truncate text-sm font-medium">{p.name}</span>
-                        <span className="font-mono text-xs text-muted-foreground">
+                        <span className="font-mono text-sm">
                           {p.sku}
                           {already && ` · ${t('customers.products.alreadyLinked')}`}
                         </span>
@@ -220,8 +221,8 @@ function AddProductsDialog({
               })}
             </ul>
           )}
-          <LoadMore {...products} />
         </div>
+        <PageNav {...products} className="pt-0" />
         <Field>
           <FieldLabel htmlFor="link-note">{t('customers.products.note')}</FieldLabel>
           <Textarea id="link-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />

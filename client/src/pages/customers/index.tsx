@@ -3,8 +3,9 @@ import { DownloadIcon, LockIcon, PlusIcon, RotateCwIcon, SearchIcon, SearchXIcon
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
+import { PageNav } from '@/components/page-nav'
 import { Button } from '@/components/ui/button'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -27,10 +28,8 @@ import {
 import { usePaged } from '@/lib/paged'
 import { BulkBar } from './bulk-bar'
 import { CustomerCards, CustomerTable } from './customer-list'
-import { CustomerFilters } from './filters'
+import { ActiveCustomerFilters, CustomerFilters } from './filters'
 import { ImportDialog } from './import-dialog'
-
-const PAGE_SIZE = 25
 
 /** Customers: search, filters and sort live in the URL, so any list can be shared or reloaded. */
 export default function CustomersPage() {
@@ -50,6 +49,9 @@ export default function CustomersPage() {
         if (v) next.set(k, v)
         else next.delete(k)
       }
+      // A range the wrong way round finds nothing: the date just picked wins.
+      if ((next.get('createdFrom') ?? '') > (next.get('createdTo') ?? '9')) next.delete('createdFrom' in changes ? 'createdTo' : 'createdFrom')
+      next.delete('page')
       return next
     })
 
@@ -64,6 +66,7 @@ export default function CustomersPage() {
             const next = new URLSearchParams(prev)
             if (search.trim()) next.set('q', search)
             else next.delete('q')
+            next.delete('page')
             return next
           },
           { replace: true },
@@ -73,7 +76,7 @@ export default function CustomersPage() {
     return () => clearTimeout(id)
   }, [search, query.q, setParams])
 
-  const list = usePaged<CustomerRow>([...CUSTOMERS_KEY, 'list'], `/customers${filterQs(query, { sort: query.sort, limit: PAGE_SIZE })}`)
+  const list = usePaged<CustomerRow>([...CUSTOMERS_KEY, 'list'], `/customers${filterQs(query, { sort: query.sort, dir: query.dir })}`, { inUrl: true })
   const count = useCustomerCount(query)
   const exportCsv = useMutation({ mutationFn: () => downloadExport(query) })
 
@@ -94,6 +97,11 @@ export default function CustomersPage() {
     return <ListEmpty icon={LockIcon} title={t('customers.noAccessTitle')} description={t('customers.noAccessDescription')} />
   }
 
+  const clearSearch = () => {
+    setSearch('')
+    update({ q: undefined })
+  }
+  const clearFilters = () => update(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))
   const filtered = query.q.trim().length >= MIN_SEARCH || Object.keys(query.filters).length > 0
   const shortSearch = search.trim().length > 0 && search.trim().length < MIN_SEARCH
   const listProps = {
@@ -154,11 +162,15 @@ export default function CustomersPage() {
         <CustomerFilters
           query={query}
           onChange={(k: FilterKey, v) => update({ [k]: v })}
-          onClear={() => update(Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])))}
+          onClear={clearFilters}
         />
-        <Select value={query.sort} onValueChange={(v) => update({ sort: v === 'newest' ? undefined : v })}>
+        {/* Empty while a column title sorts the table some other way. */}
+        <Select
+          value={!query.dir && SORTS.some((s) => s === query.sort) ? query.sort : ''}
+          onValueChange={(v) => v && update({ sort: v === 'newest' ? undefined : v, dir: undefined })}
+        >
           <SelectTrigger className="w-auto" aria-label={t('customers.sortLabel')}>
-            <SelectValue />
+            <SelectValue placeholder={t('customers.sortLabel')} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -181,12 +193,24 @@ export default function CustomersPage() {
             void count.refetch()
           }}
         >
-          <RotateCwIcon className={list.isFetching && !list.isFetchingNextPage ? 'animate-spin' : undefined} />
+          <RotateCwIcon className={list.isFetching ? 'animate-spin' : undefined} />
         </Button>
         <p className="ml-auto self-center text-sm text-muted-foreground" aria-live="polite">
           {count.data && t('customers.total', { count: count.data.count })}
         </p>
       </div>
+
+      {filtered && (
+        <ActiveCustomerFilters
+          query={query}
+          onChange={(k, v) => update({ [k]: v })}
+          onClearSearch={clearSearch}
+          onClear={() => {
+            setSearch('')
+            update({ q: undefined, ...Object.fromEntries(FILTER_KEYS.map((k) => [k, undefined])) })
+          }}
+        />
+      )}
 
       {selected.size > 0 && <BulkBar ids={[...selected]} actions={actions} onDone={() => setSelection({ key, ids: new Set() })} />}
 
@@ -202,8 +226,8 @@ export default function CustomersPage() {
         )
       ) : (
         <>
-          {isMobile ? <CustomerCards {...listProps} /> : <CustomerTable {...listProps} />}
-          <LoadMore {...list} />
+          {isMobile ? <CustomerCards {...listProps} /> : <CustomerTable {...listProps} query={query} onQuery={update} />}
+          <PageNav {...list} />
         </>
       )}
 

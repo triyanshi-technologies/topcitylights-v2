@@ -2,20 +2,21 @@ import type { ParseKeys } from 'i18next'
 import { FilterIcon, XIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Combobox } from '@/components/combobox'
+import { DatePicker } from '@/components/date-picker'
+import { FilterChips, type FilterChip } from '@/components/filter-chips'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCan } from '@/lib/auth'
-import { useActiveUsers, useLookup, type CustomerQuery, type FilterKey, type LookupSlug } from '@/lib/customers'
-import { countryName } from '@/lib/format'
+import { MIN_SEARCH, useActiveUsers, useLookup, type CustomerQuery, type FilterKey, type LookupSlug } from '@/lib/customers'
+import { countryName, formatDate } from '@/lib/format'
 
 /** Radix Select can't hold an empty value; this stands for "any". */
 const ANY = '__any'
 
-const LISTS: { key: FilterKey; list: LookupSlug; label: ParseKeys }[] = [
+const LISTS: { key: 'typeId' | 'sourceId' | 'gradeId' | 'businessTypeId'; list: LookupSlug; label: ParseKeys }[] = [
   { key: 'typeId', list: 'type', label: 'customers.fields.type' },
   { key: 'sourceId', list: 'source', label: 'customers.fields.source' },
   { key: 'gradeId', list: 'grade', label: 'customers.fields.grade' },
@@ -40,10 +41,10 @@ export function CustomerFilters({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="outline">
+        <Button variant={active > 0 ? 'default' : 'outline'}>
           <FilterIcon data-icon="inline-start" />
           {t('customers.filters')}
-          {active > 0 && <Badge className="ml-0.5 h-4 min-w-4 px-1">{active}</Badge>}
+          {active > 0 && <Badge variant="secondary" className="ml-0.5 h-4 min-w-4 px-1">{active}</Badge>}
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))]">
@@ -64,28 +65,62 @@ export function CustomerFilters({
           {showOwner && <OwnerFilter value={query.filters.ownerId} onChange={(v) => onChange('ownerId', v)} />}
           <Field>
             <FieldLabel htmlFor="createdFrom">{t('customers.createdFrom')}</FieldLabel>
-            <Input
+            <DatePicker
               id="createdFrom"
-              type="date"
-              max={query.filters.createdTo}
               value={query.filters.createdFrom ?? ''}
-              onChange={(e) => onChange('createdFrom', e.target.value || undefined)}
+              onChange={(v) => onChange('createdFrom', v || undefined)}
             />
           </Field>
           <Field>
             <FieldLabel htmlFor="createdTo">{t('customers.createdTo')}</FieldLabel>
-            <Input
+            <DatePicker
               id="createdTo"
-              type="date"
-              min={query.filters.createdFrom}
               value={query.filters.createdTo ?? ''}
-              onChange={(e) => onChange('createdTo', e.target.value || undefined)}
+              onChange={(v) => onChange('createdTo', v || undefined)}
             />
           </Field>
         </FieldGroup>
       </PopoverContent>
     </Popover>
   )
+}
+
+/** The search and filters that narrow the list now, by name. */
+export function ActiveCustomerFilters({
+  query,
+  onChange,
+  onClearSearch,
+  onClear,
+}: {
+  query: CustomerQuery
+  onChange: (key: FilterKey, value: undefined) => void
+  onClearSearch: () => void
+  onClear: () => void
+}) {
+  const { t } = useTranslation()
+  const users = useActiveUsers(useCan()('user.manage') && !!query.filters.ownerId)
+  const lookups = {
+    typeId: useLookup('type').data,
+    sourceId: useLookup('source').data,
+    gradeId: useLookup('grade').data,
+    businessTypeId: useLookup('business-type').data,
+  }
+  const f = query.filters
+  const chip = (key: FilterKey, label: ParseKeys, value: string | undefined): FilterChip[] =>
+    f[key] ? [{ key, label: t(label), value, onRemove: () => onChange(key, undefined) }] : []
+  const day = (v: string | undefined) => v && formatDate(`${v}T00:00`)
+  const owner = users.data?.find((u) => u.id === f.ownerId)
+  const chips: FilterChip[] = [
+    ...(query.q.trim().length >= MIN_SEARCH
+      ? [{ key: 'q', label: t('common.search'), value: query.q.trim(), onRemove: onClearSearch }]
+      : []),
+    ...LISTS.flatMap((l) => chip(l.key, l.label, lookups[l.key]?.find((v) => v.id === f[l.key])?.name)),
+    ...chip('countryCode', 'customers.fields.country', f.countryCode && countryName(f.countryCode)),
+    ...chip('ownerId', 'customers.fields.owner', owner && (owner.name || owner.email)),
+    ...chip('createdFrom', 'customers.createdFrom', day(f.createdFrom)),
+    ...chip('createdTo', 'customers.createdTo', day(f.createdTo)),
+  ]
+  return <FilterChips chips={chips} onClear={onClear} />
 }
 
 function LookupFilter({

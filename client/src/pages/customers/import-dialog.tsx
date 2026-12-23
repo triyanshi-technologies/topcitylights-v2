@@ -137,7 +137,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         {rowErrors.length > 0 && (
           <div className="max-h-64 overflow-auto rounded-lg border">
             <Table>
-              <TableHeader className="sticky top-0 bg-field">
+              <TableHeader className="sticky top-0 bg-table-head">
                 <TableRow>
                   <TableHead className="w-16">{t('customers.import.row')}</TableHead>
                   <TableHead className="w-40">{t('customers.import.column')}</TableHead>

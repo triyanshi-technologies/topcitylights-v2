@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { LoadError, RowsSkeleton } from '@/components/list-states'
+import { TypeBadge } from '@/components/type-badge'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -43,7 +44,7 @@ export default function CustomerPage() {
   const canMail = can('mail.send') || can('mail.read_others')
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col">
+    <div className="flex w-full flex-col">
       <Button variant="ghost" size="sm" className="mb-2 self-start" asChild>
         <Link to="/customers">
           <ArrowLeftIcon data-icon="inline-start" />
@@ -56,7 +57,7 @@ export default function CustomerPage() {
           <h1 className="text-xl font-semibold break-words">{c.name}</h1>
           <div className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
             <span className="font-mono">{c.code}</span>
-            {c.type && <Badge variant="secondary">{c.type.name}</Badge>}
+            {c.type && <TypeBadge type={c.type} />}
             {c.grade && <Badge variant="outline">{c.grade.name}</Badge>}
             <span>· {t('customers.ownedBy', { name: c.owner.name })}</span>
           </div>
@@ -86,23 +87,23 @@ export default function CustomerPage() {
       </div>
 
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'overview' ? {} : { tab: v }, { replace: true })}>
-        <TabsList variant="line" className="w-full justify-start">
-          <TabsTrigger value="overview" className="flex-none">
+        <TabsList variant="menu" aria-label={c.name}>
+          <TabsTrigger value="overview">
             {t('customers.tabs.overview')}
           </TabsTrigger>
-          <TabsTrigger value="contacts" className="flex-none">
+          <TabsTrigger value="contacts">
             {t('customers.tabs.contacts')}
-            {c.contacts.length > 0 && <span className="text-xs text-muted-foreground">{c.contacts.length}</span>}
+            {c.contacts.length > 0 && <span className="text-xs opacity-80">{c.contacts.length}</span>}
           </TabsTrigger>
-          <TabsTrigger value="timeline" className="flex-none">
+          <TabsTrigger value="timeline">
             {t('customers.tabs.timeline')}
           </TabsTrigger>
           {canMail && (
-            <TabsTrigger value="mail" className="flex-none">
+            <TabsTrigger value="mail">
               {t('customers.tabs.mail')}
             </TabsTrigger>
           )}
-          <TabsTrigger value="products" className="flex-none">
+          <TabsTrigger value="products">
             {t('customers.tabs.products')}
           </TabsTrigger>
         </TabsList>
