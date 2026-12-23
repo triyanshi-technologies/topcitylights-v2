@@ -41,7 +41,7 @@ export function Combobox({
       <PopoverTrigger asChild>
         <Button
           id={id}
-          variant="secondary"
+          variant="outline"
           role="combobox"
           aria-expanded={open}
           disabled={disabled}

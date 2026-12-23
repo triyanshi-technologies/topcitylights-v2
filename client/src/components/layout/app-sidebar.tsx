@@ -14,23 +14,26 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { useCan, type Permission } from '@/lib/auth'
+import { TONES, type Tone } from '@/lib/tone'
+import { cn } from '@/lib/utils'
 
 interface NavItem {
   to: string
   label: ParseKeys
   icon: LucideIcon
+  tone: Tone
   /** Hidden from users without it, or without any of a list (the API refuses them anyway). */
   permission?: Permission | Permission[]
 }
 
 const NAV: NavItem[] = [
-  { to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon },
-  { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, permission: 'customer.read' },
-  { to: '/mail', label: 'nav.mail', icon: MailIcon, permission: ['mail.send', 'mail.read_others'] },
-  { to: '/products', label: 'nav.products', icon: PackageIcon },
-  { to: '/team', label: 'nav.team', icon: UsersRoundIcon, permission: ['user.manage', 'role.manage'] },
-  { to: '/audit', label: 'nav.audit', icon: FileClockIcon, permission: 'audit.view' },
-  { to: '/settings', label: 'nav.settings', icon: SettingsIcon, permission: 'settings.manage' },
+  { to: '/', label: 'nav.dashboard', icon: LayoutDashboardIcon, tone: 'blue' },
+  { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, tone: 'teal', permission: 'customer.read' },
+  { to: '/mail', label: 'nav.mail', icon: MailIcon, tone: 'rose', permission: ['mail.send', 'mail.read_others'] },
+  { to: '/products', label: 'nav.products', icon: PackageIcon, tone: 'amber' },
+  { to: '/team', label: 'nav.team', icon: UsersRoundIcon, tone: 'violet', permission: ['user.manage', 'role.manage'] },
+  { to: '/audit', label: 'nav.audit', icon: FileClockIcon, tone: 'green', permission: 'audit.view' },
+  { to: '/settings', label: 'nav.settings', icon: SettingsIcon, tone: 'blue', permission: 'settings.manage' },
 ]
 
 export function AppSidebar() {
@@ -61,7 +64,7 @@ export function AppSidebar() {
               <SidebarMenuButton
                 onClick={toggleSidebar}
                 tooltip={collapsed ? t('nav.expand') : t('nav.collapse')}
-                className="text-sidebar-foreground/70"
+                className="text-sidebar-foreground/85"
               >
                 {collapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
                 <span>{t('nav.collapse')}</span>
@@ -81,7 +84,7 @@ function NavItemLink({ item, onNavigate }: { item: NavItem; onNavigate: () => vo
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={isActive} tooltip={t(item.label)}>
         <NavLink to={item.to} onClick={onNavigate}>
-          <item.icon />
+          <item.icon className={cn(TONES[item.tone].light)} />
           <span>{t(item.label)}</span>
         </NavLink>
       </SidebarMenuButton>

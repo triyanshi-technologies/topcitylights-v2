@@ -8,69 +8,94 @@
  */
 @custom-variant dark (&:is(.dark *));
 
-/* Colors come from the existing TopCity CRM (vercel app, src/index.css). Tokens it doesn't have are derived from its values. */
+/*
+ * The top bar and side menu are dark slate (#263040) with light text and icons. The page is a neutral
+ * off-white and panels are white. One calm blue is for buttons and links. Six muted tones tell things
+ * apart: each has a background, a line, a text color readable (4.5:1) on it, and a light one for the dark bars.
+ */
 :root {
   color-scheme: light;
   --radius: 0.25rem; /* 4px */
 
   /* Brand and action */
-  --primary: hsl(217 91% 60%);
-  --primary-foreground: hsl(0 0% 100%);
-  --primary-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
-  --primary-active: color-mix(in srgb, var(--primary) 80%, var(--background));
-  --primary-bg: color-mix(in srgb, var(--primary) 10%, var(--background)); /* selected rows, tinted tiles */
+  --primary: oklch(0.5 0.1 248);
+  --primary-foreground: oklch(1 0 0);
+  --primary-hover: oklch(0.45 0.1 248);
+  --primary-active: oklch(0.4 0.09 248);
+  --primary-bg: oklch(0.94 0.006 50); /* selected rows, tinted tiles */
 
-  /* Top navigation: same slate as the side menu */
+  /* Top navigation: same as the side menu */
   --header: var(--sidebar);
   --header-active: var(--sidebar-accent);
   --header-foreground: var(--sidebar-foreground);
 
   /* Text */
-  --foreground: hsl(215 20% 18%);
+  --foreground: oklch(0.27 0.012 30);
   --text-regular: var(--foreground);
-  --muted-foreground: hsl(215 16% 47%);
+  --muted-foreground: oklch(0.48 0.012 40);
   --placeholder: var(--muted-foreground);
 
   /* Surfaces and lines */
-  --background: hsl(0 0% 100%);
-  --card: hsl(0 0% 100%);
-  --card-foreground: hsl(215 20% 18%);
-  --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(215 20% 18%);
-  --secondary: hsl(214 32% 91%);
-  --secondary-foreground: hsl(215 20% 18%);
-  --muted: hsl(214 32% 91%);
-  --accent: hsl(217 91% 60%);
-  --accent-foreground: hsl(0 0% 100%);
-  --field: color-mix(in srgb, var(--muted) 50%, var(--background)); /* inputs, selects, table header */
-  --row-hover: var(--field);
-  --border: hsl(214 32% 91%);
+  --canvas: oklch(0.975 0.003 50); /* the page behind the panels */
+  --background: oklch(1 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --secondary: oklch(0.945 0.005 50);
+  --secondary-foreground: oklch(0.36 0.015 35);
+  --muted: oklch(0.952 0.004 50);
+  --accent: var(--primary-bg); /* highlighted menu item */
+  --accent-foreground: var(--foreground);
+  --field: oklch(0.963 0.004 50); /* toolbars */
+  --table-head: oklch(0.905 0.012 50); /* table header */
+  --row-hover: oklch(0.977 0.003 50);
+  --border: oklch(0.91 0.005 50);
   --divider: var(--border);
   --border-header: var(--border);
-  --input: hsl(214 32% 91%);
-  --ring: hsl(217 91% 60%);
+  --input: oklch(0.84 0.008 50);
+  --ring: oklch(0.6 0.1 248);
+
+  /* Tones: customers and people blue/teal, time amber, growth green, team violet, removal rose */
+  --blue-bg: oklch(0.955 0.021 245);
+  --blue-line: oklch(0.885 0.04 245);
+  --blue-fg: oklch(0.45 0.09 248);
+  --blue-light: oklch(0.82 0.075 245);
+  --teal-bg: oklch(0.957 0.022 195);
+  --teal-line: oklch(0.885 0.04 195);
+  --teal-fg: oklch(0.44 0.07 200);
+  --teal-light: oklch(0.82 0.07 195);
+  --green-bg: oklch(0.959 0.026 155);
+  --green-line: oklch(0.89 0.047 155);
+  --green-fg: oklch(0.44 0.08 155);
+  --green-light: oklch(0.82 0.08 155);
+  --amber-bg: oklch(0.965 0.029 82);
+  --amber-line: oklch(0.9 0.055 82);
+  --amber-fg: oklch(0.47 0.08 68);
+  --amber-light: oklch(0.82 0.085 82);
+  --violet-bg: oklch(0.956 0.02 300);
+  --violet-line: oklch(0.89 0.038 300);
+  --violet-fg: oklch(0.46 0.09 300);
+  --violet-light: oklch(0.82 0.07 300);
+  --rose-bg: oklch(0.958 0.018 15);
+  --rose-line: oklch(0.893 0.038 15);
+  --rose-fg: oklch(0.47 0.1 15);
+  --rose-light: oklch(0.82 0.075 15);
 
   /* Status */
-  --destructive: hsl(0 84% 60%);
-  --warning: var(--chart-5);
-  --success: var(--color-green-600);
-
-  /* Charts */
-  --chart-1: hsl(217 91% 60%);
-  --chart-2: hsl(173 80% 40%);
-  --chart-3: hsl(197 37% 24%);
-  --chart-4: hsl(43 74% 66%);
-  --chart-5: hsl(27 87% 67%);
+  --destructive: oklch(0.53 0.15 24);
+  --warning: oklch(0.6 0.115 68);
+  --success: oklch(0.47 0.09 155);
 
   /* Side menu */
-  --sidebar: hsl(215 25% 27%);
-  --sidebar-foreground: hsl(210 40% 98%);
-  --sidebar-primary: hsl(217 91% 60%);
-  --sidebar-primary-foreground: hsl(0 0% 100%);
-  --sidebar-accent: hsl(215 20% 35%);
-  --sidebar-accent-foreground: hsl(210 40% 98%);
-  --sidebar-border: hsl(215 20% 35%);
-  --sidebar-ring: hsl(217 91% 60%);
+  --sidebar: #263040;
+  --sidebar-foreground: oklch(0.92 0.008 260);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: oklch(0.39 0.035 260);
+  --sidebar-accent-foreground: oklch(0.985 0.003 260);
+  --sidebar-border: oklch(0.38 0.03 260);
+  --sidebar-ring: oklch(0.75 0.08 248);
 
   --header-height: 45px;
 }
@@ -79,6 +104,31 @@
   --font-sans: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", Arial, sans-serif;
   --font-heading: var(--font-sans);
 
+  --color-canvas: var(--canvas);
+  --color-tone-blue: var(--blue-bg);
+  --color-tone-blue-line: var(--blue-line);
+  --color-tone-blue-fg: var(--blue-fg);
+  --color-tone-blue-light: var(--blue-light);
+  --color-tone-teal: var(--teal-bg);
+  --color-tone-teal-line: var(--teal-line);
+  --color-tone-teal-fg: var(--teal-fg);
+  --color-tone-teal-light: var(--teal-light);
+  --color-tone-green: var(--green-bg);
+  --color-tone-green-line: var(--green-line);
+  --color-tone-green-fg: var(--green-fg);
+  --color-tone-green-light: var(--green-light);
+  --color-tone-amber: var(--amber-bg);
+  --color-tone-amber-line: var(--amber-line);
+  --color-tone-amber-fg: var(--amber-fg);
+  --color-tone-amber-light: var(--amber-light);
+  --color-tone-violet: var(--violet-bg);
+  --color-tone-violet-line: var(--violet-line);
+  --color-tone-violet-fg: var(--violet-fg);
+  --color-tone-violet-light: var(--violet-light);
+  --color-tone-rose: var(--rose-bg);
+  --color-tone-rose-line: var(--rose-line);
+  --color-tone-rose-fg: var(--rose-fg);
+  --color-tone-rose-light: var(--rose-light);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -104,6 +154,7 @@
   --color-border-header: var(--border-header);
   --color-input: var(--input);
   --color-field: var(--field);
+  --color-table-head: var(--table-head);
   --color-row-hover: var(--row-hover);
   --color-ring: var(--ring);
   --color-text-regular: var(--text-regular);
@@ -111,11 +162,6 @@
   --color-header: var(--header);
   --color-header-active: var(--header-active);
   --color-header-foreground: var(--header-foreground);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -142,7 +188,7 @@
     @apply font-sans;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-canvas text-foreground antialiased;
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {

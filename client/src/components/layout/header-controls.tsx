@@ -20,7 +20,7 @@ import { useCurrentUser, useSignOut } from '@/lib/auth'
 import { displayName, initials } from '@/lib/user'
 import { cn } from '@/lib/utils'
 
-/** Buttons that sit on the slate top bar. */
+/** Buttons that sit on the top bar. */
 export const onHeader = 'text-header-foreground/80 hover:bg-header-active hover:text-header-foreground aria-expanded:bg-header-active aria-expanded:text-header-foreground'
 
 export function LanguageSwitcher({ className }: { className?: string }) {
