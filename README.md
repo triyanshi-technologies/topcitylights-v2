@@ -48,12 +48,12 @@ The web app calls the API through `/api`, which Vite proxies to `http://localhos
 
 ## Deploy to Vercel
 
-Two Vercel projects from this one repository. Leave the framework, build and output settings alone: [`server/vercel.json`](server/vercel.json) and [`client/vercel.ts`](client/vercel.ts) set them.
+Two Vercel projects from this one repository. Leave the framework, build and output settings alone: [`server/vercel.json`](server/vercel.json) and [`client/vercel.json`](client/vercel.json) set them.
 
 | Project | Root Directory | Environment variables |
 |---|---|---|
 | API | `server` | `DATABASE_URL` (Supabase pooler, port 6543), `APP_URL`, `WEB_ORIGIN`, `ENCRYPTION_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, and `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` if used |
-| Web app | `client` | `API_URL`: the API's address, e.g. `https://my-api.vercel.app` |
+| Web app | `client` | None. The API's address is in `client/vercel.json`; change it there if the API moves |
 
 The browser only talks to the web app, which proxies `/api` to the API, so sign-in cookies stay on one domain. For a web app at `https://my-crm.vercel.app`:
 
