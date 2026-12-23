@@ -8,69 +8,69 @@
  */
 @custom-variant dark (&:is(.dark *));
 
-/* Design tokens: mail-customer-menu-design.md (section 1). */
+/* Colors come from the existing TopCity CRM (vercel app, src/index.css). Tokens it doesn't have are derived from its values. */
 :root {
   color-scheme: light;
   --radius: 0.25rem; /* 4px */
 
   /* Brand and action */
-  --primary: #1366ff;
-  --primary-foreground: #ffffff;
-  --primary-hover: #4285ff;
-  --primary-active: #115ce6;
-  --primary-bg: #e9f1ff; /* selected folder, submenu, tree node */
+  --primary: hsl(217 91% 60%);
+  --primary-foreground: hsl(0 0% 100%);
+  --primary-hover: color-mix(in srgb, var(--primary) 90%, var(--background));
+  --primary-active: color-mix(in srgb, var(--primary) 80%, var(--background));
+  --primary-bg: color-mix(in srgb, var(--primary) 10%, var(--background)); /* selected rows, tinted tiles */
 
-  /* Top navigation */
-  --header: #2a394c;
-  --header-active: #233143;
-  --header-foreground: #ffffff;
+  /* Top navigation: same slate as the side menu */
+  --header: var(--sidebar);
+  --header-active: var(--sidebar-accent);
+  --header-foreground: var(--sidebar-foreground);
 
   /* Text */
-  --foreground: #252627;
-  --text-regular: #606266;
-  --muted-foreground: #72767c;
-  --placeholder: #969799;
+  --foreground: hsl(215 20% 18%);
+  --text-regular: var(--foreground);
+  --muted-foreground: hsl(215 16% 47%);
+  --placeholder: var(--muted-foreground);
 
   /* Surfaces and lines */
-  --background: #ffffff;
-  --card: #ffffff;
-  --card-foreground: #252627;
-  --popover: #ffffff;
-  --popover-foreground: #252627;
-  --secondary: #f2f3f5;
-  --secondary-foreground: #252627;
-  --muted: #f6f8fa;
-  --accent: #e9f1ff;
-  --accent-foreground: #1366ff;
-  --field: #f2f3f5; /* inputs, selects, table header */
-  --row-hover: #e9ebee;
-  --border: #e4e7ed;
-  --divider: #ededf1;
-  --border-header: #d9dee5;
-  --input: #d9d9d9; /* default button and pagination border */
-  --ring: #1366ff;
+  --background: hsl(0 0% 100%);
+  --card: hsl(0 0% 100%);
+  --card-foreground: hsl(215 20% 18%);
+  --popover: hsl(0 0% 100%);
+  --popover-foreground: hsl(215 20% 18%);
+  --secondary: hsl(214 32% 91%);
+  --secondary-foreground: hsl(215 20% 18%);
+  --muted: hsl(214 32% 91%);
+  --accent: hsl(217 91% 60%);
+  --accent-foreground: hsl(0 0% 100%);
+  --field: color-mix(in srgb, var(--muted) 50%, var(--background)); /* inputs, selects, table header */
+  --row-hover: var(--field);
+  --border: hsl(214 32% 91%);
+  --divider: var(--border);
+  --border-header: var(--border);
+  --input: hsl(214 32% 91%);
+  --ring: hsl(217 91% 60%);
 
   /* Status */
-  --destructive: #e5484d;
-  --warning: #faad14;
-  --success: #18a058;
+  --destructive: hsl(0 84% 60%);
+  --warning: var(--chart-5);
+  --success: var(--color-green-600);
 
   /* Charts */
-  --chart-1: #1366ff;
-  --chart-2: #18a058;
-  --chart-3: #faad14;
-  --chart-4: #8b5cf6;
-  --chart-5: #e5484d;
+  --chart-1: hsl(217 91% 60%);
+  --chart-2: hsl(173 80% 40%);
+  --chart-3: hsl(197 37% 24%);
+  --chart-4: hsl(43 74% 66%);
+  --chart-5: hsl(27 87% 67%);
 
   /* Side menu */
-  --sidebar: #f7f8fa;
-  --sidebar-foreground: #252627;
-  --sidebar-primary: #1366ff;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e9f1ff;
-  --sidebar-accent-foreground: #1366ff;
-  --sidebar-border: #ededf1;
-  --sidebar-ring: #1366ff;
+  --sidebar: hsl(215 25% 27%);
+  --sidebar-foreground: hsl(210 40% 98%);
+  --sidebar-primary: hsl(217 91% 60%);
+  --sidebar-primary-foreground: hsl(0 0% 100%);
+  --sidebar-accent: hsl(215 20% 35%);
+  --sidebar-accent-foreground: hsl(210 40% 98%);
+  --sidebar-border: hsl(215 20% 35%);
+  --sidebar-ring: hsl(217 91% 60%);
 
   --header-height: 45px;
 }

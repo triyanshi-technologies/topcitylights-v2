@@ -9,7 +9,7 @@ import { AppSidebar } from './app-sidebar'
 import { LanguageSwitcher, onHeader, UserMenu } from './header-controls'
 
 /**
- * Shell from the design spec: a 45px navy top bar across the page, the side menu below it,
+ * Shell: a 45px slate top bar across the page, the side menu below it,
  * the page on white. Below md the side menu becomes a sheet opened from the top bar.
  */
 export function AppLayout() {

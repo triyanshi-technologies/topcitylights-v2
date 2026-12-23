@@ -82,5 +82,5 @@ The app asks only for the `drive.file` scope, so it can reach the files it creat
 ## Project notes
 
 - Progress is tracked in [`client/docs/TASKS.md`](client/docs/TASKS.md) and [`server/docs/TASKS.md`](server/docs/TASKS.md).
-- The visual design follows [`client/mail-customer-menu-design.md`](client/mail-customer-menu-design.md): a navy top bar, a light side menu, `#1366FF` as the brand colour.
+- The colours are those of the earlier TopCity CRM (the vercel app): a slate top bar and side menu, `#3C83F6` as the brand colour. They are defined once, in [`client/src/index.css`](client/src/index.css).
 - API responses use one envelope (`success`, `data`, `meta.nextCursor` for lists; `errorCode`, `message`, `details` for errors). Lists page with cursors, never offsets. OpenAPI docs are served at `/docs` when the API runs.

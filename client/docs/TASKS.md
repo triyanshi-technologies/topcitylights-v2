@@ -3,7 +3,7 @@
 A task is ticked `[x]` only after it is built **and** checked: typecheck, lint, tests, build, and a look in the browser (desktop + mobile, English + 中文).
 `[~]` = built and passing typecheck/lint/tests/build, browser check still to do.
 
-Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (colors, 45px navy top bar, light side menu, 4px radius, 32px controls). Light theme only.
+Design: [mail-customer-menu-design.md](../mail-customer-menu-design.md) (layout, 45px top bar, 4px radius, 32px controls). Colors come from the old app instead: slate top bar and side menu, `#3C83F6` brand (`src/index.css`). Light theme only.
 
 Stack: React 19, Vite 8, TypeScript 6, Tailwind 4, shadcn/ui (Radix, Nova), React Router 8, TanStack Query 5, TanStack Table, React Hook Form + Zod, i18next (English / 简体中文), sonner, Vitest.
 API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for reference: `D:\Vraj\TopCity Light(vercel)`.
@@ -17,7 +17,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 ## Task 1: Foundation
 - [x] Path alias `@/`, Vite `/api` proxy to the server
 - [x] shadcn/ui init (Radix, Nova, lucide), base components added
-- [x] Theme from the design spec: `#1366FF` brand, navy top bar, filled grey inputs, 4px radius, Chinese font stack; dark mode removed
+- [x] Theme: colors from the old app (`#3C83F6` brand, slate top bar and side menu), filled grey inputs, 4px radius, Chinese font stack; dark mode removed
 - [x] i18n: English + Simplified Chinese, type-safe keys, saved choice, `<html lang>` updates
 - [x] API client: response envelope, `ApiError`, translated message for every server `errorCode`
 - [x] Global error handling: toast on failed mutations / background refetches, no retry on 4xx, route error boundaries (full page + inside the shell, request ID shown)

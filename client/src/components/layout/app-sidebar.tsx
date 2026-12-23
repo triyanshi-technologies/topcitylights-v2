@@ -39,7 +39,7 @@ export function AppSidebar() {
   const collapsed = state === 'collapsed'
 
   return (
-    <Sidebar collapsible="icon" className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-r-divider">
+    <Sidebar collapsible="icon" className="top-(--header-height) h-[calc(100svh-var(--header-height))]! border-r-sidebar-border">
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
@@ -54,13 +54,13 @@ export function AppSidebar() {
 
       {/* Collapse bar pinned to the bottom (desktop; on mobile the menu is a sheet). */}
       {!isMobile && (
-        <SidebarFooter className="border-t border-divider p-2">
+        <SidebarFooter className="border-t border-sidebar-border p-2">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 onClick={toggleSidebar}
                 tooltip={collapsed ? t('nav.expand') : t('nav.collapse')}
-                className="text-muted-foreground"
+                className="text-sidebar-foreground/70"
               >
                 {collapsed ? <PanelLeftOpenIcon /> : <PanelLeftCloseIcon />}
                 <span>{t('nav.collapse')}</span>
