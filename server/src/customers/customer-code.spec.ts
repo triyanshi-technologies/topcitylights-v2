@@ -23,7 +23,7 @@ describe('customerCodeSchema', () => {
       expect(customerCodeSchema.safeParse({ prefix: bad }).success).toBe(false);
   });
 
-  it('minDigits 1–10, nextNumber from 1', () => {
+  it('minDigits 1-10, nextNumber from 1', () => {
     expect(customerCodeSchema.safeParse({ minDigits: 0 }).success).toBe(false);
     expect(customerCodeSchema.safeParse({ minDigits: 11 }).success).toBe(false);
     expect(customerCodeSchema.safeParse({ nextNumber: 0 }).success).toBe(false);
