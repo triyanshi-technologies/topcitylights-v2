@@ -8,3 +8,15 @@ export const TONES = {
   rose: { soft: 'border-tone-rose-line bg-tone-rose', icon: 'text-tone-rose-fg', light: 'text-tone-rose-light' },
 } as const
 export type Tone = keyof typeof TONES
+
+/** Ordered chart colors drawn directly from the theme tokens in index.css. */
+export const CHART_COLORS = [
+  'var(--chart-1)',
+  'var(--chart-2)',
+  'var(--chart-3)',
+  'var(--chart-4)',
+  'var(--chart-5)',
+  'var(--chart-6)',
+] as const
+
+export const CHART_COMPARE_COLOR = 'var(--chart-compare)'

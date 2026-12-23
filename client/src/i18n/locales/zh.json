@@ -17,6 +17,7 @@
   },
   "common": {
     "home": "首页",
+    "skipToContent": "跳到主要内容",
     "goBack": "返回",
     "tryAgain": "重试",
     "language": "语言",
@@ -49,22 +50,30 @@
     "noMatches": "无匹配结果",
     "refresh": "刷新",
     "edit": "编辑",
-    "delete": "删除"
+    "delete": "删除",
+    "close": "关闭",
+    "loading": "加载中",
+    "notifications": "通知"
   },
   "dashboard": {
     "title": "仪表盘",
-    "welcomeDescription": "欢迎回来，{{name}}。以下是最近 30 天与前 30 天的对比",
+    "greetingMorning": "早上好，{{name}}",
+    "greetingAfternoon": "下午好，{{name}}",
+    "greetingEvening": "晚上好，{{name}}",
+    "greetingDefault": "欢迎回来，{{name}}",
+    "subtitle": "客户与跟进动态概览",
+    "activityTitle": "活动趋势",
     "myCustomers": "我的客户",
-    "recentCustomersTitle": "最近活跃的客户",
-    "recentCustomersDescription": "最新的跟进与修改",
+    "recentCustomersTitle": "最近活跃客户",
+    "recentCustomersDescription": "最新跟进与变更",
     "viewAll": "查看全部",
     "recentChangesTitle": "最近变更",
-    "recentChangesDescription": "审计日志中的最新记录",
+    "recentChangesDescription": "最新审计日志记录",
     "ofAll": "共 {{total}} 个客户"
   },
   "reports": {
     "title": "报表",
-    "description": "按时间段查看客户、跟进、团队与产品情况",
+    "description": "客户、跟进、团队与产品数据",
     "tabs": {
       "overview": "概览",
       "customers": "客户",
@@ -84,19 +93,30 @@
     "from": "开始日期",
     "to": "结束日期",
     "everyone": "所有人",
+    "reset": "重置",
     "downloadCsv": "下载 CSV",
-    "print": "打印或存为 PDF",
+    "print": "打印或 PDF",
     "compared": "{{period}}，对比 {{previous}}",
+    "comparedShort": "对比",
+    "vsShort": "对比 {{previous}}",
     "versus": "对比 {{value}}",
+    "previousValue": "上一期：{{value}}",
+    "noChange": "无变化",
     "nothing": "暂无数据",
-    "asTable": "以表格显示",
+    "share": "分布",
+    "total": "总数",
+    "change": "变化",
+    "breakdown": "按方式",
+    "customersByOwner": "负责客户",
+    "teamChartTitle": "成员跟进分布",
+    "productsChartTitle": "热门产品",
     "customers": "客户总数",
     "customersNote": "当前全部客户",
     "added": "新增客户",
     "followUps": "跟进次数",
     "contacted": "已跟进客户",
     "quiet": "待跟进",
-    "quietNote": "{{days}} 天无活动",
+    "quietNote": "{{days}} 天以上无活动",
     "byKind": "按方式统计跟进",
     "previous": "对比期",
     "perDay": "按天",
@@ -113,17 +133,17 @@
     "notSet": "未设置",
     "other": "其他",
     "unknown": "未知",
-    "teamTitle": "团队动态",
-    "teamDescription": "每位成员在该时间段内的跟进记录，以及当前负责的客户",
+    "teamTitle": "团队活动",
+    "teamDescription": "成员在该时间段内的跟进记录与当前负责客户",
     "member": "成员",
-    "productsTitle": "按客户数统计产品",
+    "productsTitle": "全部产品",
     "productsDescription": "关联客户最多的产品",
     "product": "产品",
-    "quietTitle": "最久未跟进的客户",
-    "quietDescription": "超过 {{days}} 天没有跟进或变更",
+    "quietTitle": "最久未跟进",
+    "quietDescription": "超过 {{days}} 天无活动",
     "quietEmpty": "所有客户在最近 {{days}} 天内均有活动",
     "viewAll": "查看全部",
-    "compareWith": "对比时间段",
+    "compareWith": "对比",
     "compare": {
       "previous": "上一时间段",
       "lastYear": "去年同期",
@@ -809,6 +829,24 @@
       "role_manage": "管理角色",
       "settings_manage": "管理设置",
       "audit_view": "查看审计日志"
+    },
+    "builtIn": {
+      "Admin": {
+        "name": "管理员",
+        "description": "拥有全部权限"
+      },
+      "Manager": {
+        "name": "经理",
+        "description": "管理所有客户"
+      },
+      "Salesperson": {
+        "name": "业务员",
+        "description": "负责自己的客户"
+      },
+      "Viewer": {
+        "name": "只读成员",
+        "description": "只能查看自己的客户"
+      }
     }
   },
   "audit": {
@@ -910,7 +948,7 @@
       "is_primary": "主联系人",
       "sku": "SKU",
       "description": "描述",
-      "is_active": "启用",
+      "is_active": "启用状态",
       "image_file_id": "图片",
       "note": "备注",
       "permissions": "权限",
@@ -939,7 +977,7 @@
       "reason": "原因",
       "revokedSessions": "退出的设备数",
       "count": "数量",
-      "by": "操作方",
+      "by": "操作人",
       "from": "从",
       "to": "到"
     }
@@ -1043,7 +1081,7 @@
     "cancelSchedule": "退回草稿箱",
     "discard": "放弃",
     "draftSaved": "草稿已保存",
-    "sentTitle": "已移到已发送",
+    "sentTitle": "已移至已发送",
     "sentDescription": "示例模式：邮件并未真正发送",
     "labels": "标签",
     "labelSearch": "查找或新建标签",
@@ -1057,7 +1095,7 @@
     "templateName": "模板名称",
     "addTemplate": "新建模板",
     "templateSaved": "模板已保存",
-    "imagesBlocked": "已阻止网络图片，因为它们会让发件人知道您已打开此邮件",
+    "imagesBlocked": "已拦截外部图片，以防发件人得知您已打开此邮件",
     "showImages": "显示图片"
   }
 }

@@ -58,6 +58,7 @@ import { cn } from '@/lib/utils'
 import { DevicesTab } from '@/pages/profile/devices-tab'
 import { LoginHistoryTab } from '@/pages/profile/login-history-tab'
 import { fieldError } from '@/lib/validation'
+import { roleName } from '@/lib/user'
 
 const STATUS_BADGE: Record<UserStatus, string> = {
   ACTIVE: 'bg-tone-green text-tone-green-fg',
@@ -90,7 +91,7 @@ export function UsersSection() {
 
   const shown = (users.data ?? [])
     .filter((u) => status === 'all' || u.status === status)
-    .map((u) => ({ u, score: matchScore(search, u.name, [u.email, u.role.name]) }))
+    .map((u) => ({ u, score: matchScore(search, u.name, [u.email, u.role.name, roleName(t, u.role.name)]) }))
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .map((x) => x.u)
@@ -170,7 +171,7 @@ export function UsersSection() {
                         <span className="truncate text-xs text-muted-foreground">{u.email}</span>
                       </div>
                     </TableCell>
-                    <TableCell>{u.role.name}</TableCell>
+                    <TableCell>{roleName(t, u.role.name)}</TableCell>
                     <TableCell>
                       <Badge className={STATUS_BADGE[u.status]}>{t(`team.users.status.${u.status}`)}</Badge>
                     </TableCell>
@@ -234,7 +235,7 @@ export function UsersSection() {
       {dialog?.kind === 'edit' && <UserDialog user={dialog.user} onClose={() => setDialog(null)} onSaved={refresh} />}
       {dialog?.kind === 'disable' && <DisableDialog user={dialog.user} onClose={() => setDialog(null)} onDone={refresh} />}
       <Sheet open={dialog?.kind === 'activity'} onOpenChange={(o) => !o && setDialog(null)}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetContent className="overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-xl">
           {dialog?.kind === 'activity' && (
             <>
               <SheetHeader>
@@ -340,7 +341,7 @@ function UserDialog({ user, onClose, onSaved }: { user?: TeamUser; onClose: () =
                   <SelectGroup>
                     {roles.data?.map((r) => (
                       <SelectItem key={r.id} value={r.id}>
-                        {r.name}
+                        {roleName(t, r.name)}
                       </SelectItem>
                     ))}
                   </SelectGroup>

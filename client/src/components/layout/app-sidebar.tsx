@@ -48,11 +48,13 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
+            <nav aria-label={t('nav.label')}>
             <SidebarMenu className="gap-0.5">
               {NAV.filter((item) => !item.permission || [item.permission].flat().some(can)).map((item) => (
                 <NavItemLink key={item.to} item={item} onNavigate={() => setOpenMobile(false)} />
               ))}
             </SidebarMenu>
+            </nav>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>

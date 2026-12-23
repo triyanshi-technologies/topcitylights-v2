@@ -5,6 +5,7 @@ import { useCan } from '@/lib/auth'
 import { useLookup } from '@/lib/customers'
 import { countryName, formatDateTime } from '@/lib/format'
 import { permissionLabel, useRoles, useUsers } from '@/lib/team'
+import { roleName } from '@/lib/user'
 
 /** i18n keys can't hold dots: auth.login → audit.actions.auth_login. */
 const key = (group: string, code: string) => `audit.${group}.${code.replace(/\./g, '_')}` as ParseKeys
@@ -24,7 +25,7 @@ export function useAuditText() {
   const lookups = [useLookup('type'), useLookup('source'), useLookup('grade'), useLookup('business-type')]
 
   const userNames = new Map((users.data ?? []).map((u) => [u.id, u.name || u.email]))
-  const roleNames = new Map((roles.data ?? []).map((r) => [r.id, r.name]))
+  const roleNames = new Map((roles.data ?? []).map((r) => [r.id, roleName(t, r.name)]))
   const lookupNames = new Map(lookups.flatMap((l) => l.data ?? []).map((v) => [v.id, v.name]))
 
   const actor = (e: AuditEntry) =>

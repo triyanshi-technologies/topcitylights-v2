@@ -113,7 +113,6 @@ function PaginationEllipsis({
     >
       <MoreHorizontalIcon
       />
-      <span className="sr-only">More pages</span>
     </span>
   )
 }

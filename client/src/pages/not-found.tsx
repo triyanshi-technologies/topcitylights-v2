@@ -3,17 +3,22 @@ import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { cn } from '@/lib/utils'
 
-export default function NotFoundPage() {
+/** `inShell` when it takes the place of a page: the app shell has the page's <main> already. */
+export default function NotFoundPage({ inShell = false }: { inShell?: boolean }) {
+  const Box = inShell ? 'div' : 'main'
   const { t } = useTranslation()
   const navigate = useNavigate()
 
   return (
-    <main className="flex min-h-svh items-center justify-center p-6">
+    <Box className={cn('flex items-center justify-center p-6', inShell ? 'flex-1' : 'min-h-svh')}>
       <Empty>
         <EmptyHeader>
           <p className="text-7xl font-semibold tracking-tight text-primary tabular-nums sm:text-8xl">{t('notFound.code')}</p>
-          <EmptyTitle className="text-xl">{t('notFound.title')}</EmptyTitle>
+          <EmptyTitle className="text-xl">
+            <h1>{t('notFound.title')}</h1>
+          </EmptyTitle>
           <EmptyDescription>{t('notFound.description')}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent className="flex-row flex-wrap justify-center">
@@ -29,6 +34,6 @@ export default function NotFoundPage() {
           </Button>
         </EmptyContent>
       </Empty>
-    </main>
+    </Box>
   )
 }

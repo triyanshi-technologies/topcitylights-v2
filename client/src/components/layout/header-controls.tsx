@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { LANGUAGES } from '@/i18n'
 import { useCurrentUser, useSignOut } from '@/lib/auth'
-import { displayName, initials } from '@/lib/user'
+import { displayName, initials, roleName } from '@/lib/user'
 import { cn } from '@/lib/utils'
 
 /** Buttons that sit on the top bar. */
@@ -58,8 +58,9 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className={cn(onHeader, 'gap-2 px-1.5 sm:pr-2')} aria-label={t('userMenu.label')}>
-          <Avatar className="size-7">
+        <Button variant="ghost" className={cn(onHeader, 'gap-2 px-1.5 sm:pr-2')}>
+          <span className="sr-only">{t('userMenu.label')}</span>
+          <Avatar aria-hidden className="size-7">
             {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
             <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(user)}</AvatarFallback>
           </Avatar>
@@ -72,7 +73,7 @@ export function UserMenu() {
           <span className="truncate font-semibold text-foreground">{name}</span>
           {user.name && <span className="truncate text-xs text-muted-foreground">{user.email}</span>}
           <span className="flex flex-wrap gap-1 pt-1">
-            <Badge variant="secondary">{user.role.name}</Badge>
+            <Badge variant="secondary">{roleName(t, user.role.name)}</Badge>
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />

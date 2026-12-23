@@ -15,7 +15,7 @@ import { deviceName, locationLabel } from '@/lib/account'
 import { api } from '@/lib/api'
 import { ME_KEY, useCurrentUser, type Me } from '@/lib/auth'
 import { formatDateTime } from '@/lib/format'
-import { initials } from '@/lib/user'
+import { initials, roleName } from '@/lib/user'
 import { fieldError } from '@/lib/validation'
 
 /** Same rules as the server's profileUpdateSchema. */
@@ -73,7 +73,7 @@ export function ProfileTab() {
                 <div className="flex min-w-0 flex-col gap-1">
                   <span className="truncate font-medium">{user.email}</span>
                   <span className="flex flex-wrap gap-1">
-                    <Badge variant="secondary">{user.role.name}</Badge>
+                    <Badge variant="secondary">{roleName(t, user.role.name)}</Badge>
                   </span>
                 </div>
               </div>

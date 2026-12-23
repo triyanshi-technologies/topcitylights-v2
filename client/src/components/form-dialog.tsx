@@ -48,7 +48,13 @@ export function FormDialog({
             <DialogTitle>{title}</DialogTitle>
             {description && <DialogDescription>{description}</DialogDescription>}
           </DialogHeader>
-          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4">{children}</div>
+          <div
+            className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            // Nothing to tab to when it can only be read, so the arrow keys need this to scroll it.
+            {...(!submitLabel && { tabIndex: 0, role: 'region', 'aria-label': title })}
+          >
+            {children}
+          </div>
           <DialogFooter className="m-0">
             <Button type="button" variant="outline" onClick={onClose}>
               {submitLabel ? t('common.cancel') : t('team.roles.close')}

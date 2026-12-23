@@ -55,7 +55,7 @@ import { MoveMenu } from './move-menu'
 
 const ALL_ACCOUNTS = 'all'
 /** Shared by the header and the rows, so the columns line up. */
-const COLUMN: Record<MailSort, string> = { party: 'md:w-52 md:shrink-0', subject: 'min-w-0 md:flex-1', date: 'w-24 shrink-0' }
+const COLUMN: Record<MailSort, string> = { party: 'md:w-52 md:shrink-0', subject: 'min-w-0 md:flex-1', date: 'w-auto shrink-0 md:w-24' }
 
 export function MessageList({
   query,
@@ -179,7 +179,7 @@ export function MessageList({
             </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto flex items-center gap-1">
+        <div className="ml-auto flex flex-wrap items-center gap-1">
           {query.view === 'trash' ? (
             <Button variant="ghost" disabled={!list.length} onClick={() => actions.remove(list)}>
               <Trash2Icon data-icon="inline-start" />
@@ -245,7 +245,7 @@ export function MessageList({
               </Button>
             </div>
           ) : (
-            <div className="flex min-w-0 flex-1 items-center gap-3 md:pl-5">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 py-1 md:flex-nowrap md:gap-3 md:py-0 md:pl-5">
               {SORTS.map((s) => (
                 <div key={s} className={cn(COLUMN[s], s === 'subject' && 'md:pl-7')}>
                   <button

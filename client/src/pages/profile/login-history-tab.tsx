@@ -77,7 +77,7 @@ function LoginRow({ event: e }: { event: LoginEvent }) {
   return (
     <div className="flex flex-wrap items-start gap-3 py-3">
       <status.icon className={cn('mt-0.5 size-5 shrink-0', status.className)} aria-hidden />
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <div className="flex min-w-48 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{status.label}</span>
           <Badge variant="secondary">{METHODS[e.method] ? t(METHODS[e.method]) : e.method}</Badge>
@@ -93,7 +93,7 @@ function LoginRow({ event: e }: { event: LoginEvent }) {
           </span>
         </span>
       </div>
-      <time dateTime={e.at} className="text-sm whitespace-nowrap text-muted-foreground">
+      <time dateTime={e.at} className="text-sm whitespace-nowrap text-muted-foreground max-sm:pl-8">
         {formatDateTime(e.at)}
       </time>
     </div>

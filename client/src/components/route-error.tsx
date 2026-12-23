@@ -16,20 +16,23 @@ export function RouteError({ fullPage = false }: { fullPage?: boolean }) {
   const { t } = useTranslation()
 
   if ((isRouteErrorResponse(error) && error.status === 404) || (error instanceof ApiError && error.status === 404)) {
-    return <NotFoundPage />
+    return <NotFoundPage inShell={!fullPage} />
   }
   if (import.meta.env.DEV) console.error(error)
 
   const requestId = error instanceof ApiError ? error.requestId : undefined
 
+  const Box = fullPage ? 'main' : 'div'
   return (
-    <main className={cn('flex items-center justify-center p-6', fullPage ? 'min-h-svh' : 'flex-1')}>
+    <Box className={cn('flex items-center justify-center p-6', fullPage ? 'min-h-svh' : 'flex-1')}>
       <Empty>
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <TriangleAlertIcon />
           </EmptyMedia>
-          <EmptyTitle>{t('errorPage.title')}</EmptyTitle>
+          <EmptyTitle>
+            <h1>{t('errorPage.title')}</h1>
+          </EmptyTitle>
           <EmptyDescription>{error instanceof ApiError ? errorMessage(error) : t('errorPage.description')}</EmptyDescription>
           {import.meta.env.DEV && error instanceof Error && (
             <pre className="mt-2 max-w-full overflow-auto rounded-md bg-muted p-3 text-left text-xs whitespace-pre-wrap text-muted-foreground">
@@ -52,6 +55,6 @@ export function RouteError({ fullPage = false }: { fullPage?: boolean }) {
           </Button>
         </EmptyContent>
       </Empty>
-    </main>
+    </Box>
   )
 }

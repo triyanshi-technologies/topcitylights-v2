@@ -47,7 +47,7 @@ export function CustomerFilters({
           {active > 0 && <Badge variant="secondary" className="ml-0.5 h-4 min-w-4 px-1">{active}</Badge>}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-[min(36rem,calc(100vw-2rem))]">
+      <PopoverContent aria-label={t('customers.filtersTitle')} align="start" className="w-[min(36rem,calc(100vw-2rem))]">
         <PopoverHeader className="flex-row items-center justify-between">
           <PopoverTitle>{t('customers.filtersTitle')}</PopoverTitle>
           {active > 0 && (

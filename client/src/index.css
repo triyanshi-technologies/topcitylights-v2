@@ -83,9 +83,18 @@
   --rose-light: oklch(0.82 0.075 15);
 
   /* Status */
-  --destructive: oklch(0.53 0.15 24);
+  --destructive: oklch(0.49 0.15 24);
   --warning: oklch(0.6 0.115 68);
   --success: oklch(0.47 0.09 155);
+
+  /* Charts: drawn directly from the existing slate-blue brand and six muted tones */
+  --chart-1: var(--primary);
+  --chart-2: var(--teal-fg);
+  --chart-3: var(--green-fg);
+  --chart-4: var(--amber-fg);
+  --chart-5: var(--violet-fg);
+  --chart-6: var(--rose-fg);
+  --chart-compare: oklch(0.74 0.014 45);
 
   /* Side menu */
   --sidebar: #263040;
@@ -129,6 +138,13 @@
   --color-tone-rose-line: var(--rose-line);
   --color-tone-rose-fg: var(--rose-fg);
   --color-tone-rose-light: var(--rose-light);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-6: var(--chart-6);
+  --color-chart-compare: var(--chart-compare);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -205,5 +221,9 @@
   [data-slot='card'],
   tr {
     break-inside: avoid;
+  }
+  [data-slot='chart'] {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

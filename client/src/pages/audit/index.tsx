@@ -164,7 +164,7 @@ function AuditRow({ entry: e, text }: { entry: AuditEntry; text: ReturnType<type
     <li className="border-b last:border-b-0">
       <button
         type="button"
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm outline-none hover:bg-row-hover focus-visible:bg-row-hover"
+        className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm outline-none hover:bg-row-hover focus-visible:bg-row-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
       >
@@ -173,7 +173,7 @@ function AuditRow({ entry: e, text }: { entry: AuditEntry; text: ReturnType<type
           {formatDateTime(e.createdAt)}
         </time>
         <span className="font-medium">{text.actor(e)}</span>
-        <span className={cn('min-w-0 basis-full break-words sm:flex-1', failed && 'text-destructive')}>
+        <span className={cn('min-w-0 basis-full break-words sm:flex-1 sm:basis-auto', failed && 'text-destructive')}>
           {text.summary(e)}
           {update && fields.length > 0 && (
             <span className="text-muted-foreground"> · {fields.map(text.field).join(', ')}</span>

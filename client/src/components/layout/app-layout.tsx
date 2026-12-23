@@ -13,12 +13,19 @@ import { LanguageSwitcher, onHeader, UserMenu } from './header-controls'
  * the page on an off-white canvas with white panels. Below md the side menu becomes a sheet opened from the top bar.
  */
 export function AppLayout() {
+  const { t } = useTranslation()
   return (
     <SidebarProvider className="flex-col">
+      <a
+        href="#main-content"
+        className="sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:not-sr-only focus:shadow-md focus:outline-none focus:ring-2 focus:ring-ring"
+      >
+        {t('common.skipToContent')}
+      </a>
       <AppHeader />
       <div className="flex flex-1 pt-(--header-height) print:pt-0">
         <AppSidebar />
-        <SidebarInset className="min-w-0 bg-canvas print:bg-transparent">
+        <SidebarInset id="main-content" tabIndex={-1} className="min-w-0 bg-canvas outline-none print:bg-transparent">
           <div className="flex flex-1 flex-col p-4 sm:p-5">
             <Outlet />
           </div>

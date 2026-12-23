@@ -32,6 +32,7 @@ import { api, ApiError, errorMessage } from '@/lib/api'
 import { useCan, type Permission } from '@/lib/auth'
 import { DATA_SCOPES, permissionLabel, ROLES_KEY, usePermissionGroups, useRoles, type DataScope, type Role } from '@/lib/team'
 import { fieldError } from '@/lib/validation'
+import { roleDescription, roleName } from '@/lib/user'
 
 export function RolesSection() {
   const { t } = useTranslation()
@@ -90,9 +91,9 @@ export function RolesSection() {
                 <div className="flex flex-wrap items-start gap-3 py-3">
                   <div className="flex min-w-0 flex-1 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-2 font-medium">
-                      {r.name}
+                      {roleName(t, r.name)}
                     </span>
-                    {r.description && <span className="text-sm text-muted-foreground">{r.description}</span>}
+                    {r.description && <span className="text-sm text-muted-foreground">{roleDescription(t, r)}</span>}
                     <span className="text-xs text-muted-foreground">
                       {t(`team.scopes.${r.dataScope}`)} · {t('team.roles.permissionCount', { count: r.permissions.length })} ·{' '}
                       {t('team.roles.userCount', { count: r.userCount })}
@@ -215,7 +216,7 @@ function RoleDialog({
   return (
     <FormDialog
       className="sm:max-w-3xl"
-      title={readOnly ? (role?.name ?? '') : role ? t('team.roles.editTitle') : t('team.roles.newTitle')}
+      title={readOnly ? roleName(t, role?.name ?? '') : role ? t('team.roles.editTitle') : t('team.roles.newTitle')}
       description={readOnly ? t('team.roles.builtInDescription') : undefined}
       // A built-in role can only be looked at.
       submitLabel={readOnly ? undefined : role ? t('common.save') : t('team.roles.create')}

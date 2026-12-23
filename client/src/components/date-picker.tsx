@@ -94,7 +94,7 @@ function Picker({
           <CalendarIcon data-icon="inline-end" className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-1 p-1">
+      <PopoverContent aria-labelledby={id} align="start" className="w-auto gap-1 p-1">
         {children(() => setOpen(false))}
         {value && (
           <Button

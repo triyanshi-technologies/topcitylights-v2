@@ -17,6 +17,7 @@
   },
   "common": {
     "home": "Home",
+    "skipToContent": "Skip to main content",
     "goBack": "Go back",
     "tryAgain": "Try again",
     "language": "Language",
@@ -49,22 +50,30 @@
     "noMatches": "No matches",
     "refresh": "Refresh",
     "edit": "Edit",
-    "delete": "Delete"
+    "delete": "Delete",
+    "close": "Close",
+    "loading": "Loading",
+    "notifications": "Notifications"
   },
   "dashboard": {
     "title": "Dashboard",
-    "welcomeDescription": "Welcome back, {{name}}. Here are the last 30 days, compared with the 30 days before",
+    "greetingMorning": "Good morning, {{name}}",
+    "greetingAfternoon": "Good afternoon, {{name}}",
+    "greetingEvening": "Good evening, {{name}}",
+    "greetingDefault": "Welcome back, {{name}}",
+    "subtitle": "Here is a snapshot of your customers and follow-ups",
+    "activityTitle": "Activity trend",
     "myCustomers": "My customers",
-    "recentCustomersTitle": "Recently active customers",
-    "recentCustomersDescription": "The latest follow-ups and changes",
+    "recentCustomersTitle": "Recently active",
+    "recentCustomersDescription": "Latest follow-ups and changes",
     "viewAll": "View all",
     "recentChangesTitle": "Recent changes",
-    "recentChangesDescription": "The latest entries in the audit log",
-    "ofAll": "of {{total}} in total"
+    "recentChangesDescription": "Latest audit log entries",
+    "ofAll": "of {{total}} total"
   },
   "reports": {
     "title": "Reports",
-    "description": "Customers, follow-ups, team and products over a period",
+    "description": "Customers, follow-ups, team and products",
     "tabs": {
       "overview": "Overview",
       "customers": "Customers",
@@ -84,19 +93,30 @@
     "from": "From",
     "to": "To",
     "everyone": "Everyone",
+    "reset": "Reset",
     "downloadCsv": "Download CSV",
-    "print": "Print or save as PDF",
+    "print": "Print or PDF",
     "compared": "{{period}}, compared with {{previous}}",
+    "comparedShort": "Compared",
+    "vsShort": "vs {{previous}}",
     "versus": "vs {{value}}",
+    "previousValue": "Previous period: {{value}}",
+    "noChange": "No change",
     "nothing": "Nothing to show",
-    "asTable": "Show as table",
+    "share": "Distribution",
+    "total": "Total",
+    "change": "Change",
+    "breakdown": "By kind",
+    "customersByOwner": "Customers",
+    "teamChartTitle": "Follow-ups by member",
+    "productsChartTitle": "Top products",
     "customers": "Customers",
-    "customersNote": "All customers today",
+    "customersNote": "Total today",
     "added": "New customers",
     "followUps": "Follow-ups",
-    "contacted": "Customers followed up",
+    "contacted": "Customers contacted",
     "quiet": "Need follow-up",
-    "quietNote": "No activity for {{days}} days",
+    "quietNote": "Inactive {{days}}+ days",
     "byKind": "Follow-ups by kind",
     "previous": "Compared",
     "perDay": "Per day",
@@ -114,22 +134,22 @@
     "other": "Other",
     "unknown": "Unknown",
     "teamTitle": "Team activity",
-    "teamDescription": "Follow-ups each person recorded in the period, and the customers they own today",
+    "teamDescription": "Recorded follow-ups in the period and current customers",
     "member": "Member",
-    "productsTitle": "Products by customers",
-    "productsDescription": "The products linked to the most customers",
+    "productsTitle": "All products",
+    "productsDescription": "Products linked to the most customers",
     "product": "Product",
-    "quietTitle": "Waiting longest for a follow-up",
-    "quietDescription": "No follow-up or change for {{days}} days",
-    "quietEmpty": "Every customer had activity in the last {{days}} days",
+    "quietTitle": "Waiting longest",
+    "quietDescription": "No activity for {{days}}+ days",
+    "quietEmpty": "Every customer was active in the last {{days}} days",
     "viewAll": "View all",
-    "compareWith": "Compare with",
+    "compareWith": "vs",
     "compare": {
       "previous": "Previous period",
       "lastYear": "Same period last year",
       "custom": "Custom dates"
     },
-    "lengths": "{{days}} days against {{previousDays}} days"
+    "lengths": "{{days}}d vs {{previousDays}}d"
   },
   "notFound": {
     "code": "404",
@@ -831,6 +851,24 @@
       "role_manage": "Manage roles",
       "settings_manage": "Manage settings",
       "audit_view": "View the audit log"
+    },
+    "builtIn": {
+      "Admin": {
+        "name": "Admin",
+        "description": "Full access to everything"
+      },
+      "Manager": {
+        "name": "Manager",
+        "description": "Manages every customer"
+      },
+      "Salesperson": {
+        "name": "Salesperson",
+        "description": "Works on their own customers"
+      },
+      "Viewer": {
+        "name": "Viewer",
+        "description": "Read-only access to their own customers"
+      }
     }
   },
   "audit": {

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import {
   AlarmClockIcon,
+  CalendarRangeIcon,
   ChartColumnIcon,
   ContactRoundIcon,
   DownloadIcon,
@@ -8,38 +9,64 @@ import {
   PackageIcon,
   PhoneCallIcon,
   PrinterIcon,
+  RotateCcwIcon,
   UserPlusIcon,
   UserRoundCheckIcon,
   UsersRoundIcon,
 } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { BarTable, StatTile } from '@/components/charts'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import {
+  DeltaBadge,
+  KindsChart,
+  LegendItem,
+  ProductsBarChart,
+  RankedBarList,
+  StatTile,
+  TeamActivityChart,
+} from '@/components/charts'
 import { Combobox } from '@/components/combobox'
 import { DatePicker } from '@/components/date-picker'
-import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
+import { ListEmpty, LoadError } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
-import { BreakdownCard, QuietCard, TrendCard, type Dimension } from '@/components/report-parts'
+import { PageNav } from '@/components/page-nav'
+import { BreakdownCard, DonutBreakdownCard, QuietCard, TrendCard, type Dimension } from '@/components/report-parts'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldLabel } from '@/components/ui/field'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCan } from '@/lib/auth'
 import { NOTE_KINDS, saveFile, useActiveUsers } from '@/lib/customers'
-import { countryName, dayOf, formatBucket, formatRange, qs } from '@/lib/format'
-import { daysIn, PRESETS, presetRange, quietLink, toCsv, useReport, yearBefore, type Bucket, type Cell, type Range, type Report } from '@/lib/reports'
+import { countryName, dayOf, formatBucket, formatRange, formatShortRange, qs } from '@/lib/format'
+import { PAGE_SIZES } from '@/lib/paged'
+import {
+  daysIn,
+  PRESETS,
+  presetRange,
+  quietLink,
+  toCsv,
+  useReport,
+  yearBefore,
+  type Bucket,
+  type Cell,
+  type Range,
+  type Report,
+} from '@/lib/reports'
+import { CHART_COMPARE_COLOR } from '@/lib/tone'
 import { cn } from '@/lib/utils'
 
 const TABS = ['overview', 'customers', 'team', 'products'] as const
 const ICONS = { overview: ChartColumnIcon, customers: ContactRoundIcon, team: UsersRoundIcon, products: PackageIcon }
 const DIMENSIONS: Dimension[] = ['type', 'grade', 'source', 'businessType', 'country']
+const BAR_DIMENSIONS: Dimension[] = ['source', 'businessType', 'country']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 const COMPARE = ['previous', 'lastYear', 'custom'] as const
 
-/** `/reports/:tab`. Periods and person live in the URL, so a report can be bookmarked and sent to a colleague. */
+/** `/reports/:tab`. Periods and owner live in the URL so every report view can be bookmarked and shared. */
 export default function ReportsPage() {
   const { t } = useTranslation()
   const can = useCan()
@@ -54,111 +81,142 @@ export default function ReportsPage() {
   const range = custom ?? presetRange(preset)
   const compareCustom = datesOf(params.get('compareFrom'), params.get('compareTo'))
   const compareWith = compareCustom ? 'custom' : (COMPARE.find((c) => c === params.get('compare') && c !== 'custom') ?? 'previous')
-  // The previous period is left to the server.
   const compare = compareCustom ?? (compareWith === 'lastYear' ? yearBefore(range) : undefined)
   const ownerId = params.get('ownerId') ?? undefined
   const pickOwner = can('user.manage')
+  const hasFilters = preset !== 'last30' || !!custom || compareWith !== 'previous' || !!ownerId
 
   const allowed = can('customer.read')
   const report = useReport(range, { compare, ownerId, enabled: allowed })
   const users = useActiveUsers(pickOwner)
 
-  if (!allowed) return <ListEmpty icon={LockIcon} title={t('customers.noAccessTitle')} description={t('customers.noAccessDescription')} />
+  if (!allowed) {
+    return <ListEmpty icon={LockIcon} title={t('customers.noAccessTitle')} description={t('customers.noAccessDescription')} />
+  }
 
   const update = (next: Record<string, string | undefined>) =>
     setParams(qs({ ...Object.fromEntries(params), ...next }), { replace: true })
-  // Clearing a date goes back to the preset, or to the previous period.
   const setRange = (r?: Range) => update({ period: undefined, from: r?.from, to: r?.to })
   const setCompare = (r?: Range) => update({ compare: undefined, compareFrom: r?.from, compareTo: r?.to })
+  const resetFilters = () => setParams({}, { replace: true })
 
   const r = report.data
   const p = r?.period
   const [days, previousDays] = p ? [daysIn(p), daysIn({ from: p.previousFrom, to: p.previousTo })] : [0, 0]
+
   return (
-    <div className="flex w-full flex-col">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
+        className="mb-0"
         title={t('reports.title')}
-        description={
-          p
-            ? t('reports.compared', { period: formatRange(p.from, p.to), previous: formatRange(p.previousFrom, p.previousTo) }) +
-              // Totals of a longer period are naturally higher.
-              (days === previousDays ? '' : ` (${t('reports.lengths', { days, previousDays })})`)
-            : t('reports.description')
-        }
+        description={t('reports.description')}
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
             <Button variant="outline" disabled={!r} onClick={() => window.print()}>
               <PrinterIcon data-icon="inline-start" />
               {t('reports.print')}
             </Button>
-            {/* It holds customer names, so it needs the same permission as the customer export. */}
             {can('customer.export') && <DownloadButton report={r} />}
           </div>
         }
       />
 
-      <div className="mb-3 flex flex-wrap items-end gap-3 print:hidden">
-        <Field className="w-full sm:w-44">
-          <FieldLabel htmlFor="report-period">{t('reports.period')}</FieldLabel>
-          <Select
-            value={custom ? 'custom' : preset}
-            onValueChange={(v) => update(v === 'custom' ? { period: undefined, ...range } : { period: v, from: undefined, to: undefined })}
-          >
-            <SelectTrigger id="report-period" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {[...PRESETS, 'custom' as const].map((p) => (
-                  <SelectItem key={p} value={p}>
-                    {t(`reports.presets.${p}`)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        {custom && <RangeFields id="report" value={custom} onChange={setRange} />}
-        <Field className="w-full sm:w-52">
-          <FieldLabel htmlFor="report-compare">{t('reports.compareWith')}</FieldLabel>
-          <Select
-            value={compareWith}
-            onValueChange={(v) =>
-              v === 'custom'
-                ? setCompare(p ? { from: p.previousFrom, to: p.previousTo } : yearBefore(range))
-                : update({ compare: v === 'previous' ? undefined : v, compareFrom: undefined, compareTo: undefined })
-            }
-          >
-            <SelectTrigger id="report-compare" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {COMPARE.map((c) => (
-                  <SelectItem key={c} value={c}>
-                    {t(`reports.compare.${c}`)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-        {compareCustom && <RangeFields id="report-compare" value={compareCustom} onChange={setCompare} />}
-        {pickOwner && (
-          <Field className="w-full sm:w-52">
-            <FieldLabel htmlFor="report-owner">{t('customers.fields.owner')}</FieldLabel>
-            <Combobox
-              id="report-owner"
-              options={(users.data ?? []).map((u) => ({ value: u.id, label: u.name || u.email, keywords: [u.email] }))}
-              value={ownerId}
-              onChange={(v) => update({ ownerId: v })}
-              placeholder={t('reports.everyone')}
-            />
-          </Field>
+      <div className="flex flex-col gap-2.5 rounded-xl border bg-card p-3">
+        <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center print:hidden">
+          <div className="w-full sm:w-44">
+            <Select
+              value={custom ? 'custom' : preset}
+              onValueChange={(v) => update(v === 'custom' ? { period: undefined, ...range } : { period: v, from: undefined, to: undefined })}
+            >
+              <SelectTrigger id="report-period" aria-label={t('reports.period')} className="w-full bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {[...PRESETS, 'custom' as const].map((item) => (
+                    <SelectItem key={item} value={item}>
+                      {t(`reports.presets.${item}`)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {custom && <RangeFields id="report" value={custom} onChange={setRange} />}
+
+          <span className="hidden px-0.5 text-xs text-muted-foreground sm:inline">{t('reports.compareWith')}</span>
+
+          <div className="w-full sm:w-48">
+            <Select
+              value={compareWith}
+              onValueChange={(v) =>
+                v === 'custom'
+                  ? setCompare(p ? { from: p.previousFrom, to: p.previousTo } : yearBefore(range))
+                  : update({ compare: v === 'previous' ? undefined : v, compareFrom: undefined, compareTo: undefined })
+              }
+            >
+              <SelectTrigger id="report-compare" aria-label={t('reports.compareWith')} className="w-full bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectGroup>
+                  {COMPARE.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {t(`reports.compare.${c}`)}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {compareCustom && <RangeFields id="report-compare" value={compareCustom} onChange={setCompare} />}
+
+          {pickOwner && (
+            <div className="w-full sm:w-48">
+              <Combobox
+                id="report-owner"
+                aria-label={t('customers.fields.owner')}
+                options={(users.data ?? []).map((u) => ({ value: u.id, label: u.name || u.email, keywords: [u.email] }))}
+                value={ownerId}
+                onChange={(v) => update({ ownerId: v })}
+                placeholder={t('reports.everyone')}
+              />
+            </div>
+          )}
+
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={resetFilters} className="justify-self-start text-muted-foreground hover:text-foreground sm:ml-auto">
+              <RotateCcwIcon data-icon="inline-start" />
+              {t('reports.reset')}
+            </Button>
+          )}
+        </div>
+
+        {p && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-2.5 text-xs">
+            <span className="inline-flex items-center gap-1.5 rounded-md border bg-field px-2 py-1 font-medium text-foreground tabular-nums">
+              <CalendarRangeIcon className="size-3.5 shrink-0 text-primary" />
+              <span>{formatShortRange(p.from, p.to)}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-muted-foreground tabular-nums">
+              <span>{t('reports.comparedShort')}:</span>
+              <span className="font-medium text-foreground/80">{formatShortRange(p.previousFrom, p.previousTo)}</span>
+            </span>
+            {days !== previousDays && (
+              <span className="inline-flex items-center rounded-md bg-tone-amber px-2 py-1 font-medium text-tone-amber-fg tabular-nums">
+                {t('reports.lengths', { days, previousDays })}
+              </span>
+            )}
+          </div>
         )}
       </div>
 
-      <Tabs value={current} onValueChange={(v) => void navigate({ pathname: v === 'overview' ? '/reports' : `/reports/${v}`, search: params.toString() })}>
+      <Tabs
+        value={current}
+        onValueChange={(v) => void navigate({ pathname: v === 'overview' ? '/reports' : `/reports/${v}`, search: params.toString() })}
+      >
         <TabsList variant="menu" aria-label={t('reports.title')}>
           {TABS.map((x) => {
             const Icon = ICONS[x]
@@ -170,30 +228,28 @@ export default function ReportsPage() {
             )
           })}
         </TabsList>
+
         {report.error ? (
-          <LoadError error={report.error} onRetry={() => void report.refetch()} />
+          <div className="pt-4">
+            <LoadError error={report.error} onRetry={() => void report.refetch()} />
+          </div>
         ) : !r ? (
-          <RowsSkeleton rows={10} />
+          <ReportSkeleton />
         ) : (
-          // Every tab is in the page, so that printing gives the whole report.
           TABS.map((x) => (
             <TabsContent
               key={x}
               value={x}
               forceMount
-              className={cn('flex flex-col gap-4 pt-4 transition-opacity data-[state=inactive]:hidden print:flex!', report.isPlaceholderData && 'opacity-60')}
+              className={cn(
+                'flex flex-col gap-4 pt-3 transition-opacity data-[state=inactive]:hidden print:flex!',
+                report.isPlaceholderData && 'opacity-60',
+              )}
             >
               {x === 'overview' && <Overview report={r} ownerId={ownerId} />}
-              {x === 'customers' && (
-                <div className="grid items-start gap-4 lg:grid-cols-2">
-                  {DIMENSIONS.map((by) => (
-                    <BreakdownCard key={by} report={r} by={by} ownerId={ownerId} compare />
-                  ))}
-                  <QuietCard report={r} ownerId={ownerId} />
-                </div>
-              )}
-              {x === 'team' && <TeamTable report={r} />}
-              {x === 'products' && <ProductsCard report={r} />}
+              {x === 'customers' && <CustomersTab report={r} ownerId={ownerId} />}
+              {x === 'team' && <TeamTab report={r} />}
+              {x === 'products' && <ProductsTab report={r} ownerId={ownerId} />}
             </TabsContent>
           ))
         )}
@@ -202,50 +258,98 @@ export default function ReportsPage() {
   )
 }
 
-/** A start and an end day. Picking a start after the end (or the reverse) moves the other one along. */
+function ReportSkeleton() {
+  return (
+    <div className="flex flex-col gap-4 pt-3" aria-hidden>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        {Array.from({ length: 5 }, (_, i) => (
+          <Skeleton key={i} className="h-[112px] rounded-xl" />
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-[320px] rounded-xl" />
+        <Skeleton className="h-[320px] rounded-xl" />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-[290px] rounded-xl" />
+        <Skeleton className="h-[290px] rounded-xl" />
+      </div>
+    </div>
+  )
+}
+
+/** Start and end day pickers keeping the range valid. */
 function RangeFields({ id, value, onChange }: { id: string; value: Range; onChange: (r?: Range) => void }) {
   const { t } = useTranslation()
   const today = dayOf(new Date())
   return (
-    <>
-      <Field className="w-full sm:w-40">
-        <FieldLabel htmlFor={`${id}-from`}>{t('reports.from')}</FieldLabel>
-        <DatePicker id={`${id}-from`} value={value.from} max={today} onChange={(v) => onChange(v ? { from: v, to: v > value.to ? v : value.to } : undefined)} />
-      </Field>
-      <Field className="w-full sm:w-40">
-        <FieldLabel htmlFor={`${id}-to`}>{t('reports.to')}</FieldLabel>
-        <DatePicker id={`${id}-to`} value={value.to} max={today} onChange={(v) => onChange(v ? { from: v < value.from ? v : value.from, to: v } : undefined)} />
-      </Field>
-    </>
+    <div className="grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5 sm:flex sm:w-auto">
+      <div className="min-w-0 sm:w-36">
+        <DatePicker
+          id={`${id}-from`}
+          aria-label={t('reports.from')}
+          value={value.from}
+          max={today}
+          onChange={(v) => onChange(v ? { from: v, to: v > value.to ? v : value.to } : undefined)}
+        />
+      </div>
+      <span className="text-xs text-muted-foreground">-</span>
+      <div className="min-w-0 sm:w-36">
+        <DatePicker
+          id={`${id}-to`}
+          aria-label={t('reports.to')}
+          value={value.to}
+          max={today}
+          onChange={(v) => onChange(v ? { from: v < value.from ? v : value.from, to: v } : undefined)}
+        />
+      </div>
+    </div>
   )
 }
 
 function Overview({ report: r, ownerId }: { report: Report; ownerId?: string }) {
   const { t } = useTranslation()
-  const { totals } = r
+  const { totals, period } = r
+  const currentLabel = formatShortRange(period.from, period.to, false)
+  const previousLabel = formatShortRange(period.previousFrom, period.previousTo, false)
+  const kindData = r.kinds.map((k) => ({
+    kind: k.kind,
+    label: t(`customers.timeline.kinds.${k.kind}`),
+    current: k.current,
+    previous: k.previous,
+  }))
+
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <StatTile label={t('reports.customers')} value={totals.customers} note={t('reports.customersNote')} icon={ContactRoundIcon} tone="blue" to={`/customers${qs({ ownerId })}`} />
         <StatTile label={t('reports.added')} value={totals.added.current} change={totals.added} icon={UserPlusIcon} tone="green" />
         <StatTile label={t('reports.followUps')} value={totals.followUps.current} change={totals.followUps} icon={PhoneCallIcon} tone="teal" />
         <StatTile label={t('reports.contacted')} value={totals.contacted.current} change={totals.contacted} icon={UserRoundCheckIcon} tone="violet" />
-        <StatTile label={t('reports.quiet')} value={totals.quiet} note={t('reports.quietNote', { days: r.period.quietDays })} icon={AlarmClockIcon} tone="amber" to={quietLink(ownerId)} />
+        <StatTile label={t('reports.quiet')} value={totals.quiet} note={t('reports.quietNote', { days: period.quietDays })} icon={AlarmClockIcon} tone="amber" to={quietLink(ownerId)} />
       </div>
+
       <div className="grid gap-4 lg:grid-cols-2">
         <TrendCard report={r} measure="added" compare />
         <TrendCard report={r} measure="followUps" compare />
       </div>
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <BreakdownCard report={r} by="type" ownerId={ownerId} compare className="print:hidden" />
-        <Card>
-          <CardHeader>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DonutBreakdownCard report={r} by="type" ownerId={ownerId} className="print:hidden" />
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <CardTitle>{t('reports.byKind')}</CardTitle>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <LegendItem color="var(--chart-2)" label={currentLabel} />
+              <LegendItem color={CHART_COMPARE_COLOR} label={previousLabel} />
+            </div>
           </CardHeader>
           <CardContent>
-            <BarTable
-              columns={[t('customers.fields.type'), t('reports.followUps'), t('reports.previous')]}
-              rows={r.kinds.map((k) => ({ key: k.kind, label: t(`customers.timeline.kinds.${k.kind}`), value: k.current, extras: [k.previous] }))}
+            <KindsChart
+              data={kindData}
+              currentLabel={currentLabel}
+              previousLabel={previousLabel}
+              height={230}
             />
           </CardContent>
         </Card>
@@ -254,51 +358,149 @@ function Overview({ report: r, ownerId }: { report: Report; ownerId?: string }) 
   )
 }
 
-function TeamTable({ report: r }: { report: Report }) {
-  const { t } = useTranslation()
+function CustomersTab({ report: r, ownerId }: { report: Report; ownerId?: string }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('reports.teamTitle')}</CardTitle>
-        <CardDescription>{t('reports.teamDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        {!r.team.length ? (
-          <ListEmpty icon={UsersRoundIcon} title={t('reports.nothing')} />
-        ) : (
-          <div className="overflow-hidden rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t('reports.member')}</TableHead>
-                  {teamHeads(t).map((h, i) => (
-                    <TableHead key={i} className="text-right">
-                      {h}
-                    </TableHead>
-                  ))}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {r.team.map((m) => (
-                  <TableRow key={m.id ?? ''}>
-                    <TableCell className="font-medium">{m.name ?? t('reports.unknown')}</TableCell>
-                    {teamCells(m).map((n, i) => (
-                      <TableCell key={i} className={cn('text-right tabular-nums', n === 0 && 'text-muted-foreground')}>
-                        {n.toLocaleString()}
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <DonutBreakdownCard report={r} by="type" ownerId={ownerId} />
+        <DonutBreakdownCard report={r} by="grade" ownerId={ownerId} />
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        {BAR_DIMENSIONS.map((by) => (
+          <BreakdownCard key={by} report={r} by={by} ownerId={ownerId} compare />
+        ))}
+      </div>
+      <QuietCard report={r} ownerId={ownerId} columns={2} />
+    </>
   )
 }
 
-/** The team table's number columns, on screen and in the download. */
+function TeamTab({ report: r }: { report: Report }) {
+  const { t } = useTranslation()
+  const chartRows = r.team.map((m) => ({
+    name: m.name ?? t('reports.unknown'),
+    NOTE: m.kinds.NOTE ?? 0,
+    CALL: m.kinds.CALL ?? 0,
+    MEETING: m.kinds.MEETING ?? 0,
+    VISIT: m.kinds.VISIT ?? 0,
+    total: m.followUps,
+  }))
+  const hasActivity = chartRows.some((m) => m.total > 0)
+
+  return (
+    <>
+      {hasActivity && (
+        <Card className="min-w-0">
+          <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <CardTitle>{t('reports.teamChartTitle')}</CardTitle>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <LegendItem color="var(--chart-1)" label={t('customers.timeline.kinds.NOTE')} />
+              <LegendItem color="var(--chart-2)" label={t('customers.timeline.kinds.CALL')} />
+              <LegendItem color="var(--chart-5)" label={t('customers.timeline.kinds.MEETING')} />
+              <LegendItem color="var(--chart-4)" label={t('customers.timeline.kinds.VISIT')} />
+            </div>
+          </CardHeader>
+          <CardContent>
+            <TeamActivityChart
+              rows={chartRows}
+              kindLabels={{
+                NOTE: t('customers.timeline.kinds.NOTE'),
+                CALL: t('customers.timeline.kinds.CALL'),
+                MEETING: t('customers.timeline.kinds.MEETING'),
+                VISIT: t('customers.timeline.kinds.VISIT'),
+              }}
+            />
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>{t('reports.teamTitle')}</CardTitle>
+          <CardDescription>{t('reports.teamDescription')}</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {!r.team.length ? (
+            <ListEmpty icon={UsersRoundIcon} title={t('reports.nothing')} />
+          ) : (
+            <div className="overflow-x-auto rounded-lg border">
+              <Table className="min-w-[680px]">
+                <TableHeader>
+                  <TableRow className="bg-field/70 hover:bg-field/70">
+                    <TableHead rowSpan={2} className="min-w-36 align-bottom">
+                      {t('reports.member')}
+                    </TableHead>
+                    <TableHead colSpan={2} className="border-l text-center">
+                      {t('reports.followUps')}
+                    </TableHead>
+                    <TableHead colSpan={NOTE_KINDS.length} className="border-l text-center">
+                      {t('reports.breakdown')}
+                    </TableHead>
+                    <TableHead colSpan={3} className="border-l text-center">
+                      {t('reports.customersByOwner')}
+                    </TableHead>
+                  </TableRow>
+                  <TableRow className="bg-field/40 hover:bg-field/40">
+                    <TableHead className="border-l text-right">{t('reports.total')}</TableHead>
+                    <TableHead className="text-right">{t('reports.change')}</TableHead>
+                    {NOTE_KINDS.map((k, i) => (
+                      <TableHead key={k} className={cn('text-right', i === 0 && 'border-l')}>
+                        {t(`customers.timeline.kinds.${k}`)}
+                      </TableHead>
+                    ))}
+                    <TableHead className="border-l text-right">{t('reports.total')}</TableHead>
+                    <TableHead className="text-right">{t('reports.new')}</TableHead>
+                    <TableHead className="text-right">{t('reports.quiet')}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {r.team.map((m) => (
+                    <TableRow key={m.id ?? ''}>
+                      <TableCell className="font-medium">
+                        {m.id ? (
+                          <Link to={`/customers?ownerId=${m.id}`} className="hover:text-primary hover:underline">
+                            {m.name ?? t('reports.unknown')}
+                          </Link>
+                        ) : (
+                          (m.name ?? t('reports.unknown'))
+                        )}
+                      </TableCell>
+                      <TableCell className={cn('border-l text-right font-semibold tabular-nums', m.followUps === 0 && 'text-muted-foreground')}>
+                        {m.followUps.toLocaleString()}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <DeltaBadge current={m.followUps} previous={m.followUpsBefore} showPercent={false} />
+                      </TableCell>
+                      {NOTE_KINDS.map((k, i) => {
+                        const v = m.kinds[k] ?? 0
+                        return (
+                          <TableCell key={k} className={cn('text-right tabular-nums', i === 0 && 'border-l', v === 0 && 'text-muted-foreground')}>
+                            {v.toLocaleString()}
+                          </TableCell>
+                        )
+                      })}
+                      <TableCell className={cn('border-l text-right font-medium tabular-nums', m.customers === 0 && 'text-muted-foreground')}>
+                        {m.customers.toLocaleString()}
+                      </TableCell>
+                      <TableCell className={cn('text-right tabular-nums', m.added > 0 ? 'font-medium text-tone-green-fg' : 'text-muted-foreground')}>
+                        {m.added > 0 ? `+${m.added.toLocaleString()}` : '0'}
+                      </TableCell>
+                      <TableCell className={cn('text-right tabular-nums', m.quiet > 0 ? 'font-medium text-tone-amber-fg' : 'text-muted-foreground')}>
+                        {m.quiet.toLocaleString()}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </>
+  )
+}
+
+/** The team columns for the CSV export. */
 const teamHeads = (t: TFunction) => [
   t('reports.followUps'),
   t('reports.previous'),
@@ -318,21 +520,73 @@ const teamCells = (m: Report['team'][number]) => [
   m.quiet,
 ]
 
-function ProductsCard({ report: r }: { report: Report }) {
+function ProductsTab({ report: r, ownerId }: { report: Report; ownerId?: string }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const resetKey = `${r.period.from}-${r.period.to}-${ownerId ?? ''}-${r.products.length}`
+  const [limit, setLimit] = useState(PAGE_SIZES[0])
+  const [state, setState] = useState({ key: resetKey, page: 1 })
+
+  const total = r.products.length
+  const pages = Math.max(1, Math.ceil(total / limit))
+  const page = state.key === resetKey ? Math.min(state.page, pages) : 1
+  const setPage = (next: number) => setState({ key: resetKey, page: next })
+  const handleLimit = (size: number) => {
+    const nextPage = Math.floor(((page - 1) * limit) / size) + 1
+    setLimit(size)
+    setState({ key: resetKey, page: nextPage })
+  }
+
+  const maxValue = Math.max(1, ...r.products.map((p) => p.customers))
+  const totalValue = Math.max(1, r.products.reduce((n, p) => n + p.customers, 0))
+  const visible = r.products.slice((page - 1) * limit, page * limit)
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('reports.productsTitle')}</CardTitle>
-        <CardDescription>{t('reports.productsDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <BarTable
-          columns={[t('reports.product'), t('nav.customers'), t('reports.new'), t('reports.previous')]}
-          rows={r.products.map((p) => ({ key: p.id, label: p.name, to: `/products/${p.id}`, value: p.customers, extras: [p.added, p.addedBefore] }))}
-        />
-      </CardContent>
-    </Card>
+    <>
+      {r.products.length > 0 && (
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>{t('reports.productsChartTitle')}</CardTitle>
+            <CardDescription>{t('reports.productsDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ProductsBarChart rows={r.products} onSelect={(id) => void navigate(`/products/${id}`)} />
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>{t('reports.productsTitle')}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <RankedBarList
+            color="var(--chart-1)"
+            showCompare
+            maxValue={maxValue}
+            totalValue={totalValue}
+            rows={visible.map((p) => ({
+              key: p.id,
+              label: p.name,
+              hint: p.sku,
+              to: `/products/${p.id}`,
+              value: p.customers,
+              added: p.added,
+              addedBefore: p.addedBefore,
+            }))}
+          />
+          <PageNav
+            page={page}
+            pages={pages}
+            limit={limit}
+            total={total}
+            setPage={setPage}
+            setLimit={handleLimit}
+            className="print:hidden"
+          />
+        </CardContent>
+      </Card>
+    </>
   )
 }
 

@@ -46,6 +46,44 @@ export function formatBucket(start: string, unit: 'day' | 'week' | 'month', shor
 /** Two `YYYY-MM-DD` days as one period. */
 export const formatRange = (from: string, to: string) => `${formatDate(`${from}T00:00`)} - ${formatDate(`${to}T00:00`)}`
 
+/** Compact readable range that omits repeated years/months (e.g. "Nov 24 - Dec 23, 2026"). */
+export function formatShortRange(from: string, to: string, includeYear = true) {
+  const a = new Date(`${from}T00:00:00`)
+  const b = new Date(`${to}T00:00:00`)
+  const lang = locale()
+  const sameYear = a.getFullYear() === b.getFullYear()
+  const sameMonth = sameYear && a.getMonth() === b.getMonth()
+
+  if (lang === 'zh-CN') {
+    if (!includeYear && sameYear) {
+      return `${a.getMonth() + 1}/${a.getDate()} - ${b.getMonth() + 1}/${b.getDate()}`
+    }
+    if (sameMonth) {
+      return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日 - ${b.getDate()}日`
+    }
+    if (sameYear) {
+      return `${a.getFullYear()}年${a.getMonth() + 1}月${a.getDate()}日 - ${b.getMonth() + 1}月${b.getDate()}日`
+    }
+    return `${formatDate(a)} - ${formatDate(b)}`
+  }
+
+  if (!includeYear && sameYear) {
+    const start = a.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
+    const end = sameMonth ? String(b.getDate()) : b.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
+    return `${start} - ${end}`
+  }
+  if (sameMonth) {
+    const start = a.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
+    return `${start} - ${b.getDate()}, ${b.getFullYear()}`
+  }
+  if (sameYear) {
+    const start = a.toLocaleDateString(lang, { month: 'short', day: 'numeric' })
+    const end = b.toLocaleDateString(lang, { month: 'short', day: 'numeric', year: 'numeric' })
+    return `${start} - ${end}`
+  }
+  return `${formatDate(a)} - ${formatDate(b)}`
+}
+
 /** Country names in the UI language (the server's list holds English names only). */
 export function countryName(code: string | null | undefined) {
   if (!code) return ''

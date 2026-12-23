@@ -17,6 +17,7 @@ export interface ComboboxOption {
 /** A select with search, for lists too long to scroll (countries, users). */
 export function Combobox({
   id,
+  'aria-label': label,
   options,
   value,
   onChange,
@@ -25,6 +26,8 @@ export function Combobox({
   className,
 }: {
   id?: string
+  /** The name, when there is no label for `id`. The chosen value is added to it. */
+  'aria-label'?: string
   options: ComboboxOption[]
   value: string | undefined
   onChange: (value: string | undefined) => void
@@ -44,6 +47,7 @@ export function Combobox({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-label={label && `${label}: ${selected?.label ?? placeholder}`}
           disabled={disabled}
           className={cn('w-full justify-between font-normal', !selected && 'text-muted-foreground', className)}
         >
@@ -51,7 +55,7 @@ export function Combobox({
           <ChevronsUpDownIcon data-icon="inline-end" className="opacity-50" />
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-(--radix-popover-trigger-width) min-w-56 p-0" align="start">
+      <PopoverContent aria-labelledby={id} className="w-(--radix-popover-trigger-width) min-w-56 p-0" align="start">
         <Command filter={(_value, search, keywords) => matchScore(search, keywords?.[0] ?? '', keywords?.slice(1))}>
           <CommandInput placeholder={t('common.search')} />
           <CommandList>

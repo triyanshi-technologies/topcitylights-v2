@@ -236,7 +236,7 @@ function SchedulePicker({ onPick }: { onPick: (at: Date) => void }) {
           {t('mail.schedule')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-3">
+      <PopoverContent aria-label={t('mail.schedule')} align="start" className="w-auto gap-3">
         <Field data-invalid={past}>
           <FieldLabel htmlFor="mail-schedule-time">{t('mail.scheduleAt')}</FieldLabel>
           <DateTimeCalendar

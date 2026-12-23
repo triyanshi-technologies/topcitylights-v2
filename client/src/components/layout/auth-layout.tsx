@@ -15,7 +15,7 @@ export function AuthLayout() {
         <div aria-hidden className="pointer-events-none absolute -top-24 -left-24 size-72 rounded-full bg-tone-blue-light/10 blur-3xl" />
         <Brand className="relative" nameClassName="text-lg" />
         <div className="relative flex max-w-md flex-col gap-3">
-          <h1 className="text-3xl leading-tight font-semibold text-balance">{t('auth.brandTitle')}</h1>
+          <p className="text-3xl leading-tight font-semibold text-balance">{t('auth.brandTitle')}</p>
           <p className="text-pretty text-header-foreground/75">{t('auth.brandDescription')}</p>
         </div>
         <p className="relative text-sm text-header-foreground/75">
@@ -42,7 +42,7 @@ export function AuthLayout() {
 export function AuthHeading({ title, description }: { title: string; description?: React.ReactNode }) {
   return (
     <div className="mb-6 flex flex-col gap-1.5">
-      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
       {description && <p className="text-sm text-pretty text-muted-foreground">{description}</p>}
     </div>
   )
