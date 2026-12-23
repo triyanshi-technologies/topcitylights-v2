@@ -14,6 +14,7 @@ import { CustomersModule } from './customers/customers.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { ProductsModule } from './products/products.module.js';
 import { RbacModule } from './rbac/rbac.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { SettingsModule } from './settings/settings.module.js';
 import { UsersModule } from './users/users.module.js';
 
@@ -76,6 +77,7 @@ import { UsersModule } from './users/users.module.js';
     AccountModule,
     CustomersModule,
     ProductsModule,
+    ReportsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: HttpErrorFilter },
