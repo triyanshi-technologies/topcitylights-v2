@@ -42,7 +42,7 @@ function CodeForm({ format }: { format: CustomerCodeFormat }) {
   const { errors, isDirty } = form.formState
   const v = useWatch({ control: form.control })
   const valid = affix.safeParse(v.prefix ?? '').success && affix.safeParse(v.suffix ?? '').success && Number.isInteger(v.minDigits) && (v.minDigits ?? 0) >= 1
-  const preview = valid ? formatCode({ prefix: v.prefix ?? '', suffix: v.suffix ?? '', minDigits: v.minDigits! }, v.nextNumber || format.nextNumber) : '—'
+  const preview = valid ? formatCode({ prefix: v.prefix ?? '', suffix: v.suffix ?? '', minDigits: v.minDigits! }, v.nextNumber || format.nextNumber) : '-'
 
   const save = useMutation({
     // The next number only when it changed: the sequence moves on as customers are created.

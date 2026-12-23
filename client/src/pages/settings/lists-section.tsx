@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { FormDialog } from '@/components/form-dialog'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import {
   AlertDialog,
@@ -21,7 +22,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
@@ -279,7 +279,7 @@ function ValueDialog({
     resolver: zodResolver(schema),
     defaultValues: { name: value?.name ?? '', code: value?.code ?? '', sortOrder: value?.sortOrder ?? nextOrder },
   })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
 
   const save = useMutation({
     mutationFn: (v: Values) => {
@@ -300,53 +300,46 @@ function ValueDialog({
   })
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
-          <DialogHeader>
-            <DialogTitle>{value ? t('settings.lists.editTitle') : t('settings.lists.addTitle')}</DialogTitle>
-          </DialogHeader>
-          <FieldGroup>
-            <Field data-invalid={!!errors.name}>
-              <FieldLabel htmlFor="value-name">{t('settings.lists.name')}</FieldLabel>
-              <Input id="value-name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
-              <FieldError>{fieldError(t, errors.name)}</FieldError>
-            </Field>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field data-invalid={!!errors.code}>
-                <FieldLabel htmlFor="value-code">{t('settings.lists.code')}</FieldLabel>
-                <Input id="value-code" className="font-mono placeholder:font-sans" placeholder={list === 'country' ? t('settings.lists.countryCodeHint') : t('settings.lists.codeHint')} aria-invalid={!!errors.code} {...form.register('code')} />
-                <FieldError>{fieldError(t, errors.code)}</FieldError>
-              </Field>
-              <Field data-invalid={!!errors.sortOrder}>
-                <FieldLabel htmlFor="value-order">{t('settings.lists.order')}</FieldLabel>
-                <Input
-                  id="value-order"
-                  type="number"
-                  min={0}
-                  step={1}
-                  aria-invalid={!!errors.sortOrder}
-                  {...form.register('sortOrder', { valueAsNumber: true })}
-                />
-                {errors.sortOrder ? (
-                  <FieldError>{fieldError(t, errors.sortOrder)}</FieldError>
-                ) : (
-                  <FieldDescription>{t('settings.lists.orderHint')}</FieldDescription>
-                )}
-              </Field>
-            </div>
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Spinner data-icon="inline-start" />}
-              {t('common.save')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      className="sm:max-w-lg"
+      title={value ? t('settings.lists.editTitle') : t('settings.lists.addTitle')}
+      submitLabel={value ? t('common.save') : t('settings.lists.addTitle')}
+      dirty={isDirty}
+      disabled={!!value && !isDirty}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onClose={onClose}
+    >
+      <FieldGroup>
+        <Field data-invalid={!!errors.name}>
+          <FieldLabel htmlFor="value-name">{t('settings.lists.name')}</FieldLabel>
+          <Input id="value-name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
+          <FieldError>{fieldError(t, errors.name)}</FieldError>
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field data-invalid={!!errors.code}>
+            <FieldLabel htmlFor="value-code">{t('settings.lists.code')}</FieldLabel>
+            <Input id="value-code" className="font-mono placeholder:font-sans" placeholder={list === 'country' ? t('settings.lists.countryCodeHint') : t('settings.lists.codeHint')} aria-invalid={!!errors.code} {...form.register('code')} />
+            <FieldError>{fieldError(t, errors.code)}</FieldError>
+          </Field>
+          <Field data-invalid={!!errors.sortOrder}>
+            <FieldLabel htmlFor="value-order">{t('settings.lists.order')}</FieldLabel>
+            <Input
+              id="value-order"
+              type="number"
+              min={0}
+              step={1}
+              aria-invalid={!!errors.sortOrder}
+              {...form.register('sortOrder', { valueAsNumber: true })}
+            />
+            {errors.sortOrder ? (
+              <FieldError>{fieldError(t, errors.sortOrder)}</FieldError>
+            ) : (
+              <FieldDescription>{t('settings.lists.orderHint')}</FieldDescription>
+            )}
+          </Field>
+        </div>
+      </FieldGroup>
+    </FormDialog>
   )
 }

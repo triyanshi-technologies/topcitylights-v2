@@ -7,6 +7,7 @@ import { Controller, useForm, type Control } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { FormDialog } from '@/components/form-dialog'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import {
   AlertDialog,
@@ -21,7 +22,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -196,7 +196,7 @@ function RoleDialog({
       permissions: role?.permissions ?? ['customer.read'],
     },
   })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
 
   const save = useMutation({
     mutationFn: (v: Values) => (role ? api.patch(`/roles/${role.id}`, v) : api.post('/roles', v)),
@@ -213,78 +213,70 @@ function RoleDialog({
   })
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-2xl">
-        <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
-          <DialogHeader>
-            <DialogTitle>{readOnly ? role?.name : role ? t('team.roles.editTitle') : t('team.roles.newTitle')}</DialogTitle>
-            {readOnly && <DialogDescription>{t('team.roles.builtInDescription')}</DialogDescription>}
-          </DialogHeader>
-          <fieldset disabled={readOnly} className="flex flex-col gap-4">
-            {!readOnly && (
-              <FieldGroup className="grid gap-4 sm:grid-cols-2">
-                <Field data-invalid={!!errors.name}>
-                  <FieldLabel htmlFor="role-name">{t('team.roles.name')}</FieldLabel>
-                  <Input id="role-name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
-                  <FieldError>{fieldError(t, errors.name)}</FieldError>
-                </Field>
-                <ScopeField control={form.control} />
-                <Field data-invalid={!!errors.description} className="sm:col-span-2">
-                  <FieldLabel htmlFor="role-description">{t('team.roles.roleDescription')}</FieldLabel>
-                  <Textarea id="role-description" rows={2} aria-invalid={!!errors.description} {...form.register('description')} />
-                  <FieldError>{fieldError(t, errors.description)}</FieldError>
-                </Field>
-              </FieldGroup>
-            )}
-            {readOnly && <ScopeField control={form.control} disabled />}
+    <FormDialog
+      className="sm:max-w-3xl"
+      title={readOnly ? (role?.name ?? '') : role ? t('team.roles.editTitle') : t('team.roles.newTitle')}
+      description={readOnly ? t('team.roles.builtInDescription') : undefined}
+      // A built-in role can only be looked at.
+      submitLabel={readOnly ? undefined : role ? t('common.save') : t('team.roles.create')}
+      dirty={isDirty}
+      disabled={!!role && !isDirty}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onClose={onClose}
+    >
+      <fieldset disabled={readOnly} className="flex flex-col gap-4">
+        {!readOnly && (
+          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+            <Field data-invalid={!!errors.name}>
+              <FieldLabel htmlFor="role-name">{t('team.roles.name')}</FieldLabel>
+              <Input id="role-name" autoFocus aria-invalid={!!errors.name} {...form.register('name')} />
+              <FieldError>{fieldError(t, errors.name)}</FieldError>
+            </Field>
+            <ScopeField control={form.control} />
+            <Field data-invalid={!!errors.description} className="sm:col-span-2">
+              <FieldLabel htmlFor="role-description">{t('team.roles.roleDescription')}</FieldLabel>
+              <Textarea id="role-description" rows={2} aria-invalid={!!errors.description} {...form.register('description')} />
+              <FieldError>{fieldError(t, errors.description)}</FieldError>
+            </Field>
+          </FieldGroup>
+        )}
+        {readOnly && <ScopeField control={form.control} disabled />}
 
-            <Controller
-              control={form.control}
-              name="permissions"
-              render={({ field }) => (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {Object.entries(groups.data ?? {}).map(([group, perms]) => (
-                    <FieldSet key={group} className="rounded-lg border p-3">
-                      <FieldLegend variant="label">{t(`team.permGroups.${group}` as ParseKeys, { defaultValue: group })}</FieldLegend>
-                      <div className="flex flex-col gap-2">
-                        {perms.map((p: Permission) => (
-                          <Field key={p} orientation="horizontal">
-                            <Checkbox
-                              id={`perm-${p}`}
-                              disabled={readOnly}
-                              checked={field.value.includes(p)}
-                              onCheckedChange={(on) => {
-                                // The current list, not this render's copy: two quick ticks must both count.
-                                const now = form.getValues('permissions')
-                                field.onChange(on ? [...new Set([...now, p])] : now.filter((x) => x !== p))
-                              }}
-                            />
-                            <FieldLabel htmlFor={`perm-${p}`} className="font-normal">
-                              {t(permissionLabel(p), { defaultValue: p })}
-                            </FieldLabel>
-                          </Field>
-                        ))}
-                      </div>
-                    </FieldSet>
-                  ))}
-                </div>
-              )}
-            />
-          </fieldset>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {readOnly ? t('team.roles.close') : t('common.cancel')}
-            </Button>
-            {!readOnly && (
-              <Button type="submit" disabled={save.isPending}>
-                {save.isPending && <Spinner data-icon="inline-start" />}
-                {role ? t('common.save') : t('team.roles.create')}
-              </Button>
-            )}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        <Controller
+          control={form.control}
+          name="permissions"
+          render={({ field }) => (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {Object.entries(groups.data ?? {}).map(([group, perms]) => (
+                <FieldSet key={group} className="rounded-lg border p-3">
+                  <FieldLegend variant="label">{t(`team.permGroups.${group}` as ParseKeys, { defaultValue: group })}</FieldLegend>
+                  <div className="flex flex-col gap-2">
+                    {perms.map((p: Permission) => (
+                      <Field key={p} orientation="horizontal">
+                        <Checkbox
+                          id={`perm-${p}`}
+                          disabled={readOnly}
+                          checked={field.value.includes(p)}
+                          onCheckedChange={(on) => {
+                            // The current list, not this render's copy: two quick ticks must both count.
+                            const now = form.getValues('permissions')
+                            field.onChange(on ? [...new Set([...now, p])] : now.filter((x) => x !== p))
+                          }}
+                        />
+                        <FieldLabel htmlFor={`perm-${p}`} className="font-normal">
+                          {t(permissionLabel(p), { defaultValue: p })}
+                        </FieldLabel>
+                      </Field>
+                    ))}
+                  </div>
+                </FieldSet>
+              ))}
+            </div>
+          )}
+        />
+      </fieldset>
+    </FormDialog>
   )
 }
 

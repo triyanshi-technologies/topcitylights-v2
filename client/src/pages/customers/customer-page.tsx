@@ -13,6 +13,7 @@ import { useCan } from '@/lib/auth'
 import { canPickOwner, customerKey, useCustomer, type BulkAction, type Customer } from '@/lib/customers'
 import { CustomerActionDialog } from './bulk-bar'
 import { ContactsTab } from './contacts-tab'
+import { CustomerDialog } from './customer-dialog'
 import { MailTab } from './mail-tab'
 import { OverviewTab } from './overview-tab'
 import { ProductsTab } from './products-tab'
@@ -31,6 +32,7 @@ export default function CustomerPage() {
   const [params, setParams] = useSearchParams()
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'overview'
   const [action, setAction] = useState<BulkAction | null>(null)
+  const [editing, setEditing] = useState(false)
   const customer = useCustomer(id)
 
   if (customer.isPending) return <RowsSkeleton rows={8} />
@@ -64,11 +66,9 @@ export default function CustomerPage() {
         </div>
         <div className="flex flex-wrap gap-2">
           {canEdit && (
-            <Button variant="outline" asChild>
-              <Link to={`/customers/${c.id}/edit`}>
-                <PencilIcon data-icon="inline-start" />
-                {t('common.edit')}
-              </Link>
+            <Button variant="outline" onClick={() => setEditing(true)}>
+              <PencilIcon data-icon="inline-start" />
+              {t('common.edit')}
             </Button>
           )}
           {canPickOwner(can) && (
@@ -126,6 +126,7 @@ export default function CustomerPage() {
         </TabsContent>
       </Tabs>
 
+      {editing && <CustomerDialog customer={c} onClose={() => setEditing(false)} />}
       {action && (
         <CustomerActionDialog
           action={action}

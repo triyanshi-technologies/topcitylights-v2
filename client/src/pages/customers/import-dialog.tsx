@@ -147,8 +147,8 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               <TableBody>
                 {rowErrors.map((e, i) => (
                   <TableRow key={i}>
-                    <TableCell className="font-mono">{e.row ?? '–'}</TableCell>
-                    <TableCell className="font-mono text-xs">{e.field ?? '–'}</TableCell>
+                    <TableCell className="font-mono">{e.row ?? '-'}</TableCell>
+                    <TableCell className="font-mono text-xs">{e.field ?? '-'}</TableCell>
                     <TableCell>{e.message}</TableCell>
                   </TableRow>
                 ))}

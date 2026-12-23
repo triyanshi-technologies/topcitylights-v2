@@ -1,21 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { ParseKeys } from 'i18next'
-import { ArrowLeftIcon } from 'lucide-react'
 import { Controller, useForm, type Control, type FieldErrors, type UseFormRegister } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Combobox } from '@/components/combobox'
-import { LoadError, RowsSkeleton } from '@/components/list-states'
-import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { FormDialog } from '@/components/form-dialog'
+import { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
 import { api, ApiError, errorMessage } from '@/lib/api'
 import { useCan, useCurrentUser } from '@/lib/auth'
@@ -24,7 +19,6 @@ import {
   customerKey,
   CUSTOMERS_KEY,
   useActiveUsers,
-  useCustomer,
   useLookup,
   type Customer,
   type CustomerFields,
@@ -87,22 +81,15 @@ const toValues = (c?: Customer, ownerId = ''): Values => ({
   ownerId: c?.ownerId ?? ownerId,
 })
 
-/** `/customers/new` and `/customers/:id/edit`. */
-export default function CustomerFormPage() {
-  const { id } = useParams()
-  const customer = useCustomer(id ?? '', !!id)
+/** Create or edit a customer. A new one opens its page after saving. */
+export function CustomerDialog({ customer, onClose }: { customer?: Customer; onClose: () => void }) {
+  // New customers start with the first Type, as the server would give them ("Lead" unless reordered).
   const types = useLookup('type')
-  if (!id) {
-    // New customers start with the first Type, as the server would give them ("Lead" unless reordered).
-    if (types.isPending) return <RowsSkeleton rows={10} />
-    return <CustomerForm defaultTypeId={types.data?.[0]?.id} />
-  }
-  if (customer.isPending) return <RowsSkeleton rows={10} />
-  if (customer.error) return <LoadError error={customer.error} onRetry={() => void customer.refetch()} />
-  return <CustomerForm customer={customer.data} />
+  if (!customer && types.isPending) return null
+  return <CustomerForm customer={customer} defaultTypeId={types.data?.[0]?.id} onClose={onClose} />
 }
 
-function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaultTypeId?: string }) {
+function CustomerForm({ customer, defaultTypeId, onClose }: { customer?: Customer; defaultTypeId?: string; onClose: () => void }) {
   const { t } = useTranslation()
   const can = useCan()
   const me = useCurrentUser()
@@ -131,7 +118,8 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
       queryClient.setQueryData(customerKey(c.id), c)
       void queryClient.invalidateQueries({ queryKey: CUSTOMERS_KEY })
       toast.success(editing ? t('customers.form.saved') : t('customers.form.created', { code: c.code }))
-      void navigate(`/customers/${c.id}`, { replace: true })
+      onClose()
+      if (!editing) void navigate(`/customers/${c.id}`)
     },
     onError: (e) => {
       // The server names the bad fields: show each next to its input.
@@ -142,25 +130,20 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
     },
   })
 
-  const back = editing ? `/customers/${customer.id}` : '/customers'
   const props = { control: form.control, register: form.register, errors }
 
   return (
-    <form noValidate className="flex w-full flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
-      <PageHeader
-        className="mb-0"
-        title={editing ? t('customers.form.editTitle') : t('customers.form.newTitle')}
-        description={editing ? `${customer.code} · ${customer.name}` : t('customers.form.newDescription')}
-        actions={
-          <Button variant="ghost" asChild>
-            <Link to={back}>
-              <ArrowLeftIcon data-icon="inline-start" />
-              {t('common.goBack')}
-            </Link>
-          </Button>
-        }
-      />
-
+    <FormDialog
+      className="sm:max-w-3xl"
+      title={editing ? t('customers.form.editTitle') : t('customers.form.newTitle')}
+      description={editing ? `${customer.code} · ${customer.name}` : t('customers.form.newDescription')}
+      submitLabel={editing ? t('common.save') : t('customers.form.create')}
+      dirty={isDirty}
+      disabled={editing && !isDirty}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onClose={onClose}
+    >
       <Section title={t('customers.form.basicsTitle')}>
         <TextField {...props} name="name" label="customers.fields.name" required autoFocus className="sm:col-span-2" />
         <LookupField {...props} name="typeId" list="type" label="customers.fields.type" />
@@ -189,35 +172,21 @@ function CustomerForm({ customer, defaultTypeId }: { customer?: Customer; defaul
         <TextField {...props} name="bankName" label="customers.fields.bankName" />
         <TextField {...props} name="bankAccount" label="customers.fields.bankAccount" />
         <Field data-invalid={!!errors.notes} className="sm:col-span-2">
-          <FieldLabel htmlFor="notes">{t('customers.fields.notes')}</FieldLabel>
-          <Textarea id="notes" rows={4} aria-invalid={!!errors.notes} {...form.register('notes')} />
+          <FieldLabel htmlFor="customer-notes">{t('customers.fields.notes')}</FieldLabel>
+          <Textarea id="customer-notes" rows={4} aria-invalid={!!errors.notes} {...form.register('notes')} />
           <FieldError>{fieldError(t, errors.notes)}</FieldError>
         </Field>
       </Section>
-
-      <div className="sticky bottom-0 -mx-4 flex justify-end gap-2 border-t bg-canvas/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:px-5">
-        <Button type="button" variant="outline" asChild>
-          <Link to={back}>{t('common.cancel')}</Link>
-        </Button>
-        <Button type="submit" disabled={save.isPending || (editing && !isDirty)}>
-          {save.isPending && <Spinner data-icon="inline-start" />}
-          {editing ? t('common.save') : t('customers.form.create')}
-        </Button>
-      </div>
-    </form>
+    </FormDialog>
   )
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <FieldGroup className="grid gap-4 sm:grid-cols-2">{children}</FieldGroup>
-      </CardContent>
-    </Card>
+    <FieldSet className="gap-3">
+      <FieldLegend>{title}</FieldLegend>
+      <FieldGroup className="grid gap-4 sm:grid-cols-2">{children}</FieldGroup>
+    </FieldSet>
   )
 }
 
@@ -248,11 +217,11 @@ function TextField({
   const error = errors[name]
   return (
     <Field data-invalid={!!error} className={className}>
-      <FieldLabel htmlFor={name}>
+      <FieldLabel htmlFor={`customer-${name}`}>
         {t(label)}
         {required && <span className="text-destructive">*</span>}
       </FieldLabel>
-      <Input id={name} aria-invalid={!!error} aria-required={required} {...input} {...register(name)} />
+      <Input id={`customer-${name}`} aria-invalid={!!error} aria-required={required} {...input} {...register(name)} />
       <FieldError>{fieldError(t, error)}</FieldError>
     </Field>
   )
@@ -275,9 +244,9 @@ function LookupField({
       name={name}
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor={name}>{t(label)}</FieldLabel>
+          <FieldLabel htmlFor={`customer-${name}`}>{t(label)}</FieldLabel>
           <Select value={field.value || NONE} onValueChange={(v) => field.onChange(v === NONE ? '' : v)}>
-            <SelectTrigger id={name} className="w-full" aria-invalid={fieldState.invalid}>
+            <SelectTrigger id={`customer-${name}`} className="w-full" aria-invalid={fieldState.invalid}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -311,9 +280,9 @@ function CountryField({ control }: { control: Control<Values> }) {
       name="countryCode"
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor="countryCode">{t('customers.fields.country')}</FieldLabel>
+          <FieldLabel htmlFor="customer-countryCode">{t('customers.fields.country')}</FieldLabel>
           <Combobox
-            id="countryCode"
+            id="customer-countryCode"
             options={options}
             value={field.value || undefined}
             onChange={(v) => field.onChange(v ?? '')}
@@ -336,9 +305,9 @@ function OwnerField({ control }: { control: Control<Values> }) {
       name="ownerId"
       render={({ field, fieldState }) => (
         <Field data-invalid={fieldState.invalid}>
-          <FieldLabel htmlFor="ownerId">{t('customers.fields.owner')}</FieldLabel>
+          <FieldLabel htmlFor="customer-ownerId">{t('customers.fields.owner')}</FieldLabel>
           <Combobox
-            id="ownerId"
+            id="customer-ownerId"
             options={options}
             value={field.value || undefined}
             // An owner is required: picking the current one again keeps it.

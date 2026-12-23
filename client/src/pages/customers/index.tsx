@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { DownloadIcon, LockIcon, PlusIcon, RotateCwIcon, SearchIcon, SearchXIcon, UploadIcon, UsersIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useSearchParams } from 'react-router'
+import { useSearchParams } from 'react-router'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
 import { PageNav } from '@/components/page-nav'
@@ -27,6 +27,7 @@ import {
 } from '@/lib/customers'
 import { usePaged } from '@/lib/paged'
 import { BulkBar } from './bulk-bar'
+import { CustomerDialog } from './customer-dialog'
 import { CustomerCards, CustomerTable } from './customer-list'
 import { ActiveCustomerFilters, CustomerFilters } from './filters'
 import { ImportDialog } from './import-dialog'
@@ -40,6 +41,7 @@ export default function CustomersPage() {
   const query = readQuery(params)
   const key = filterQs(query)
   const [importing, setImporting] = useState(false)
+  const [creating, setCreating] = useState(false)
 
   /** One URL change; empty values are removed. */
   const update = (changes: Record<string, string | undefined>) =>
@@ -132,11 +134,9 @@ export default function CustomersPage() {
               </Button>
             )}
             {can('customer.create') && (
-              <Button asChild>
-                <Link to="/customers/new">
-                  <PlusIcon data-icon="inline-start" />
-                  {t('customers.new')}
-                </Link>
+              <Button onClick={() => setCreating(true)}>
+                <PlusIcon data-icon="inline-start" />
+                {t('customers.new')}
               </Button>
             )}
           </>
@@ -231,6 +231,7 @@ export default function CustomersPage() {
         </>
       )}
 
+      {creating && <CustomerDialog onClose={() => setCreating(false)} />}
       {importing && <ImportDialog onClose={() => setImporting(false)} />}
     </div>
   )

@@ -156,7 +156,7 @@ function Connected({ status }: { status: Extract<DriveStatus, { connected: true 
             <dd className="break-all">{status.email}</dd>
             <dt className="text-muted-foreground">{t('settings.drive.connectedBy')}</dt>
             <dd>
-              {status.connectedBy?.name ?? '—'} · {formatDateTime(status.connectedAt)}
+              {status.connectedBy?.name ?? '-'} · {formatDateTime(status.connectedAt)}
             </dd>
             <dt className="text-muted-foreground">{t('settings.drive.storage')}</dt>
             <dd className="flex items-center gap-1.5">

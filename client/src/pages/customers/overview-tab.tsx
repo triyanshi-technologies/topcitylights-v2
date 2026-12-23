@@ -70,7 +70,7 @@ export function OverviewTab({ customer: c }: { customer: Customer }) {
               {g.rows.map(([label, value]) => (
                 <div key={label} className="contents">
                   <dt className="text-muted-foreground">{t(label)}</dt>
-                  <dd className="min-w-0 break-words">{value || <span className="text-muted-foreground">—</span>}</dd>
+                  <dd className="min-w-0 break-words">{value || <span className="text-muted-foreground">-</span>}</dd>
                 </div>
               ))}
             </dl>

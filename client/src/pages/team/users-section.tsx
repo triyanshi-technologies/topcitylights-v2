@@ -17,6 +17,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { FormDialog } from '@/components/form-dialog'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import {
   AlertDialog,
@@ -31,7 +32,6 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -277,7 +277,7 @@ function UserDialog({ user, onClose, onSaved }: { user?: TeamUser; onClose: () =
     resolver: zodResolver(inviteSchema),
     defaultValues: { email: user?.email ?? '', name: user?.name ?? '', roleId: user?.role.id ?? '' },
   })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
 
   const save = useMutation({
     mutationFn: async ({ email, ...v }: Values) => {
@@ -304,61 +304,54 @@ function UserDialog({ user, onClose, onSaved }: { user?: TeamUser; onClose: () =
   })
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
-          <DialogHeader>
-            <DialogTitle>{user ? t('team.users.editTitle') : t('team.users.inviteTitle')}</DialogTitle>
-            {!user && <DialogDescription>{t('team.users.inviteDescription')}</DialogDescription>}
-          </DialogHeader>
-          <FieldGroup>
-            <Field data-invalid={!!errors.email} data-disabled={!!user}>
-              <FieldLabel htmlFor="user-email">{t('auth.email')}</FieldLabel>
-              <Input id="user-email" type="email" disabled={!!user} autoFocus={!user} aria-invalid={!!errors.email} {...form.register('email')} />
-              <FieldError>{fieldError(t, errors.email)}</FieldError>
+    <FormDialog
+      className="sm:max-w-lg"
+      title={user ? t('team.users.editTitle') : t('team.users.inviteTitle')}
+      description={user ? undefined : t('team.users.inviteDescription')}
+      submitLabel={user ? t('common.save') : t('team.users.sendInvite')}
+      dirty={isDirty}
+      disabled={!!user && !isDirty}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onClose={onClose}
+    >
+      <FieldGroup>
+        <Field data-invalid={!!errors.email} data-disabled={!!user}>
+          <FieldLabel htmlFor="user-email">{t('auth.email')}</FieldLabel>
+          <Input id="user-email" type="email" disabled={!!user} autoFocus={!user} aria-invalid={!!errors.email} {...form.register('email')} />
+          <FieldError>{fieldError(t, errors.email)}</FieldError>
+        </Field>
+        <Field data-invalid={!!errors.name}>
+          <FieldLabel htmlFor="user-name">{t('account.name')}</FieldLabel>
+          <Input id="user-name" autoFocus={!!user} aria-invalid={!!errors.name} {...form.register('name')} />
+          <FieldError>{fieldError(t, errors.name)}</FieldError>
+        </Field>
+        <Controller
+          control={form.control}
+          name="roleId"
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="user-role">{t('team.users.role')}</FieldLabel>
+              <Select value={field.value} onValueChange={field.onChange}>
+                <SelectTrigger id="user-role" className="w-full" aria-invalid={fieldState.invalid}>
+                  <SelectValue placeholder={t('team.users.chooseRole')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {roles.data?.map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <FieldError>{fieldError(t, fieldState.error)}</FieldError>
             </Field>
-            <Field data-invalid={!!errors.name}>
-              <FieldLabel htmlFor="user-name">{t('account.name')}</FieldLabel>
-              <Input id="user-name" autoFocus={!!user} aria-invalid={!!errors.name} {...form.register('name')} />
-              <FieldError>{fieldError(t, errors.name)}</FieldError>
-            </Field>
-            <Controller
-              control={form.control}
-              name="roleId"
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor="user-role">{t('team.users.role')}</FieldLabel>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger id="user-role" className="w-full" aria-invalid={fieldState.invalid}>
-                      <SelectValue placeholder={t('team.users.chooseRole')} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {roles.data?.map((r) => (
-                          <SelectItem key={r.id} value={r.id}>
-                            {r.name}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                  <FieldError>{fieldError(t, fieldState.error)}</FieldError>
-                </Field>
-              )}
-            />
-          </FieldGroup>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Spinner data-icon="inline-start" />}
-              {user ? t('common.save') : t('team.users.sendInvite')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+          )}
+        />
+      </FieldGroup>
+    </FormDialog>
   )
 }
 

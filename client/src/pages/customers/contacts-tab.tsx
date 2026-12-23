@@ -7,6 +7,7 @@ import { useForm, useWatch } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { FormDialog } from '@/components/form-dialog'
 import { ListEmpty } from '@/components/list-states'
 import {
   AlertDialog,
@@ -22,7 +23,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Separator } from '@/components/ui/separator'
@@ -226,7 +226,7 @@ function ContactDialog({
       isPrimary: contact?.isPrimary ?? first,
     },
   })
-  const { errors } = form.formState
+  const { errors, isDirty } = form.formState
   const isPrimary = useWatch({ control: form.control, name: 'isPrimary' })
 
   const save = useMutation({
@@ -253,43 +253,36 @@ function ContactDialog({
   )
 
   return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <form noValidate className="flex flex-col gap-4" onSubmit={form.handleSubmit((v) => save.mutate(v))}>
-          <DialogHeader>
-            <DialogTitle>{contact ? t('customers.contacts.editTitle') : t('customers.contacts.addTitle')}</DialogTitle>
-          </DialogHeader>
-          <FieldGroup className="grid gap-4 sm:grid-cols-2">
-            {field('name', 'customers.contacts.name')}
-            {field('title', 'customers.contacts.jobTitle')}
-            {field('email', 'customers.fields.email', 'email')}
-            {field('phone', 'customers.fields.phone', 'tel')}
-            {field('mobile', 'customers.contacts.mobile', 'tel')}
-          </FieldGroup>
-          {!contact?.isPrimary && (
-            <Field orientation="horizontal">
-              <Checkbox
-                id="contact-primary"
-                checked={isPrimary}
-                disabled={first}
-                onCheckedChange={(v) => form.setValue('isPrimary', v === true, { shouldDirty: true })}
-              />
-              <FieldLabel htmlFor="contact-primary" className="font-normal">
-                {first ? t('customers.contacts.firstIsPrimary') : t('customers.contacts.setPrimary')}
-              </FieldLabel>
-            </Field>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t('common.cancel')}
-            </Button>
-            <Button type="submit" disabled={save.isPending}>
-              {save.isPending && <Spinner data-icon="inline-start" />}
-              {t('common.save')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <FormDialog
+      className="sm:max-w-2xl"
+      title={contact ? t('customers.contacts.editTitle') : t('customers.contacts.addTitle')}
+      submitLabel={contact ? t('common.save') : t('customers.contacts.add')}
+      dirty={isDirty}
+      disabled={!!contact && !isDirty}
+      pending={save.isPending}
+      onSubmit={form.handleSubmit((v) => save.mutate(v))}
+      onClose={onClose}
+    >
+      <FieldGroup className="grid gap-4 sm:grid-cols-2">
+        {field('name', 'customers.contacts.name')}
+        {field('title', 'customers.contacts.jobTitle')}
+        {field('email', 'customers.fields.email', 'email')}
+        {field('phone', 'customers.fields.phone', 'tel')}
+        {field('mobile', 'customers.contacts.mobile', 'tel')}
+      </FieldGroup>
+      {!contact?.isPrimary && (
+        <Field orientation="horizontal">
+          <Checkbox
+            id="contact-primary"
+            checked={isPrimary}
+            disabled={first}
+            onCheckedChange={(v) => form.setValue('isPrimary', v === true, { shouldDirty: true })}
+          />
+          <FieldLabel htmlFor="contact-primary" className="font-normal">
+            {first ? t('customers.contacts.firstIsPrimary') : t('customers.contacts.setPrimary')}
+          </FieldLabel>
+        </Field>
+      )}
+    </FormDialog>
   )
 }
