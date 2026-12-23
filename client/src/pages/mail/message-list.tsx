@@ -1,7 +1,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  ChevronLeftIcon,
   ChevronRightIcon,
   FilterIcon,
   FolderInputIcon,
@@ -22,6 +21,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ListEmpty } from '@/components/list-states'
+import { PageLinks } from '@/components/page-nav'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -36,7 +36,6 @@ import {
   isOutgoing,
   labelView,
   PAGE_SIZES,
-  pageNumbers,
   partiesOf,
   patchMessages,
   selectMessages,
@@ -425,25 +424,7 @@ function Pager({ total, page, pages, size, onChange }: { total: number; page: nu
       <p className="mr-auto text-muted-foreground" aria-live="polite">
         {t('mail.total', { count: total })}
       </p>
-      <nav aria-label={t('mail.pages')} className="flex items-center gap-1">
-        <Button variant="outline" size="icon-sm" disabled={page === 1} aria-label={t('mail.previousPage')} onClick={() => go(page - 1)}>
-          <ChevronLeftIcon />
-        </Button>
-        {pageNumbers(page, pages).map((n, i) =>
-          n === 'gap' ? (
-            <span key={`gap-${i}`} className="px-1 text-muted-foreground">
-              …
-            </span>
-          ) : (
-            <Button key={n} variant={n === page ? 'default' : 'outline'} size="icon-sm" aria-current={n === page ? 'page' : undefined} onClick={() => go(n)}>
-              {n}
-            </Button>
-          ),
-        )}
-        <Button variant="outline" size="icon-sm" disabled={page === pages} aria-label={t('mail.nextPage')} onClick={() => go(page + 1)}>
-          <ChevronRightIcon />
-        </Button>
-      </nav>
+      <PageLinks page={page} pages={pages} setPage={go} />
       <Select value={String(size)} onValueChange={(v) => onChange({ size: v === '20' ? undefined : v })}>
         <SelectTrigger size="sm" className="w-auto" aria-label={t('mail.pageSize')}>
           <SelectValue />

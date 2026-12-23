@@ -131,9 +131,9 @@ export default function MailPage() {
 
   return (
     // Fills the area under the top bar, over the shell's page padding; the panel and the list scroll on their own.
-    <div className="-m-4 flex h-[calc(100svh-var(--header-height))] min-w-0 sm:-m-5">
+    <div className="-m-4 flex h-[calc(100svh-var(--header-height))] min-w-0 bg-background sm:-m-5">
       <h1 className="sr-only">{t('mail.title')}</h1>
-      <aside className="hidden w-48 shrink-0 border-r lg:block">{panel}</aside>
+      <aside className="hidden w-48 shrink-0 border-r bg-canvas lg:block">{panel}</aside>
       <Sheet open={foldersOpen} onOpenChange={setFoldersOpen}>
         <SheetContent side="left" className="w-64 gap-0 p-0">
           <SheetHeader>

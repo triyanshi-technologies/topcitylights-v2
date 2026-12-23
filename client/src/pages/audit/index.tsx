@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { Combobox } from '@/components/combobox'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { DatePicker } from '@/components/date-picker'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
+import { PageNav } from '@/components/page-nav'
 import { Button } from '@/components/ui/button'
 import { Field, FieldLabel } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useCan } from '@/lib/auth'
 import { dayToIso, formatDateTime, qs } from '@/lib/format'
@@ -39,6 +40,9 @@ export default function AuditPage() {
       const next = new URLSearchParams(prev)
       if (v) next.set(k, v)
       else next.delete(k)
+      // A range the wrong way round finds nothing: the date just picked wins.
+      if ((next.get('from') ?? '') > (next.get('to') ?? '9')) next.delete(k === 'from' ? 'to' : 'from')
+      next.delete('page')
       return next
     })
 
@@ -50,9 +54,8 @@ export default function AuditPage() {
       actorId: f.actorId,
       from: f.from && dayToIso(f.from),
       to: f.to && dayToIso(f.to, true),
-      limit: 50,
     })}`,
-    can('audit.view'),
+    { limit: 50, enabled: can('audit.view'), inUrl: true },
   )
 
   if (!can('audit.view')) return <ListEmpty icon={LockIcon} title={t('audit.noAccessTitle')} description={t('audit.noAccessDescription')} />
@@ -114,11 +117,11 @@ export default function AuditPage() {
         )}
         <Field>
           <FieldLabel htmlFor="audit-from">{t('audit.from')}</FieldLabel>
-          <Input id="audit-from" type="date" max={f.to || undefined} value={f.from} onChange={(e) => set('from', e.target.value)} />
+          <DatePicker id="audit-from" value={f.from} onChange={(v) => set('from', v)} />
         </Field>
         <Field>
           <FieldLabel htmlFor="audit-to">{t('audit.to')}</FieldLabel>
-          <Input id="audit-to" type="date" min={f.from || undefined} value={f.to} onChange={(e) => set('to', e.target.value)} />
+          <DatePicker id="audit-to" value={f.to} onChange={(v) => set('to', v)} />
         </Field>
         {filtered && (
           <Button variant="ghost" onClick={() => setParams({})}>
@@ -136,12 +139,12 @@ export default function AuditPage() {
         <ListEmpty icon={FileClockIcon} title={filtered ? t('audit.noMatchesTitle') : t('audit.emptyTitle')} />
       ) : (
         <>
-          <ul className="flex flex-col rounded-lg border">
+          <ul className="flex flex-col rounded-lg border bg-card">
             {list.items.map((e) => (
               <AuditRow key={e.id} entry={e} text={text} />
             ))}
           </ul>
-          <LoadMore {...list} />
+          <PageNav {...list} />
         </>
       )}
     </div>
@@ -170,7 +173,7 @@ function AuditRow({ entry: e, text }: { entry: AuditEntry; text: ReturnType<type
           {formatDateTime(e.createdAt)}
         </time>
         <span className="font-medium">{text.actor(e)}</span>
-        <span className={cn('min-w-0 flex-1', failed && 'text-destructive')}>
+        <span className={cn('min-w-0 basis-full break-words sm:flex-1', failed && 'text-destructive')}>
           {text.summary(e)}
           {update && fields.length > 0 && (
             <span className="text-muted-foreground"> · {fields.map(text.field).join(', ')}</span>

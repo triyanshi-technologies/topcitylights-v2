@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
-import { Badge } from '@/components/ui/badge'
+import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -15,8 +15,10 @@ import { useCan, useCurrentUser } from '@/lib/auth'
 import type { CustomerRow } from '@/lib/customers'
 import { formatRelative, qs } from '@/lib/format'
 import { useUsers } from '@/lib/team'
+import { TONES, type Tone } from '@/lib/tone'
 import { useAuditText } from '@/lib/use-audit-text'
 import { displayName } from '@/lib/user'
+import { cn } from '@/lib/utils'
 
 const startOfMonth = () => {
   const d = new Date()
@@ -42,14 +44,15 @@ export default function DashboardPage() {
   const mine = useCount({ ownerId: user.id }, customers)
   const team = useUsers(can('user.manage'))
 
-  const stats: { label: ParseKeys; value?: number; icon: LucideIcon; to?: string; show: boolean }[] = [
-    { label: 'dashboard.totalCustomers', value: total.data?.count, icon: ContactRoundIcon, to: '/customers', show: customers },
-    { label: 'dashboard.newThisMonth', value: thisMonth.data?.count, icon: CalendarPlusIcon, to: '/customers', show: customers },
-    { label: 'dashboard.myCustomers', value: mine.data?.count, icon: UserRoundCheckIcon, to: `/customers?ownerId=${user.id}`, show: customers },
+  const stats: { label: ParseKeys; value?: number; icon: LucideIcon; tone: Tone; to?: string; show: boolean }[] = [
+    { label: 'dashboard.totalCustomers', value: total.data?.count, icon: ContactRoundIcon, tone: 'blue', to: '/customers', show: customers },
+    { label: 'dashboard.newThisMonth', value: thisMonth.data?.count, icon: CalendarPlusIcon, tone: 'green', to: '/customers', show: customers },
+    { label: 'dashboard.myCustomers', value: mine.data?.count, icon: UserRoundCheckIcon, tone: 'amber', to: `/customers?ownerId=${user.id}`, show: customers },
     {
       label: 'dashboard.activeUsers',
       value: team.data?.filter((u) => u.status === 'ACTIVE').length,
       icon: UsersIcon,
+      tone: 'violet',
       to: '/team/users',
       show: can('user.manage'),
     },
@@ -67,9 +70,12 @@ export default function DashboardPage() {
               <Link
                 key={s.label}
                 to={s.to ?? '#'}
-                className="flex items-center gap-4 rounded-lg border p-4 transition-colors outline-none hover:border-primary/40 hover:bg-primary-bg focus-visible:ring-2 focus-visible:ring-ring"
+                className={cn(
+                  'flex items-center gap-4 rounded-lg border p-4 transition-shadow outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
+                  TONES[s.tone].soft,
+                )}
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-bg text-primary">
+                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg bg-card', TONES[s.tone].icon)}>
                   <s.icon className="size-5" />
                 </span>
                 <span className="flex flex-col">
@@ -132,7 +138,7 @@ function RecentCustomers() {
                     {c.code} · {c.owner.name}
                   </span>
                 </div>
-                {c.type && <Badge variant="secondary">{c.type.name}</Badge>}
+                {c.type && <TypeBadge type={c.type} />}
                 <span className="shrink-0 text-xs text-muted-foreground">{formatRelative(c.lastActivityAt)}</span>
               </li>
             ))}

@@ -5,6 +5,7 @@ import { Controller, useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { z } from 'zod'
+import { DateTimeCalendar } from '@/components/date-picker'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -235,16 +236,14 @@ function SchedulePicker({ onPick }: { onPick: (at: Date) => void }) {
           {t('mail.schedule')}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-64 flex-col gap-3">
+      <PopoverContent align="start" className="w-auto gap-3">
         <Field data-invalid={past}>
-          <FieldLabel htmlFor="mail-schedule">{t('mail.scheduleAt')}</FieldLabel>
-          <Input
+          <FieldLabel htmlFor="mail-schedule-time">{t('mail.scheduleAt')}</FieldLabel>
+          <DateTimeCalendar
             id="mail-schedule"
-            type="datetime-local"
             value={value}
-            aria-invalid={past}
-            onChange={(e) => {
-              setValue(e.target.value)
+            onChange={(v) => {
+              setValue(v)
               setPast(false)
             }}
           />
