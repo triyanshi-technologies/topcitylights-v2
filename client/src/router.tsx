@@ -1,9 +1,26 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, redirect, type LoaderFunctionArgs } from 'react-router'
 import { FullPageSpinner, RequireAuth } from '@/components/auth/require-auth'
 import { AppLayout } from '@/components/layout/app-layout'
 import { AuthLayout } from '@/components/layout/auth-layout'
 import { RouteError } from '@/components/route-error'
+import { meQuery } from '@/lib/auth'
+import { queryClient } from '@/lib/query-client'
+import { safeRedirect } from '@/lib/user'
 import NotFoundPage from '@/pages/not-found'
+
+// Asked as the app starts, alongside the first page's chunk instead of after it.
+const session = queryClient.prefetchQuery(meQuery)
+
+const dashboard = () => import('@/pages/dashboard')
+
+/** Someone already signed in goes straight on, without seeing the sign-in form. */
+async function skipLogin({ request }: LoaderFunctionArgs) {
+  // Where nearly every sign-in leads: ready by the time it is needed. A failure shows when the page itself loads.
+  dashboard().catch(() => {})
+  await session
+  const me = queryClient.getQueryState(meQuery.queryKey)
+  return me?.data && !me.error ? redirect(safeRedirect(new URL(request.url).searchParams.get('redirect'))) : null
+}
 
 /** Each page is its own chunk: `lazy` loads it on first visit. */
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({ Component: (await load()).default })
@@ -19,7 +36,7 @@ export const router = createBrowserRouter([
       {
         element: <AuthLayout />,
         children: [
-          { path: 'login', lazy: page(() => import('@/pages/auth/login')) },
+          { path: 'login', loader: skipLogin, lazy: page(() => import('@/pages/auth/login')) },
           { path: 'login/verify', lazy: page(() => import('@/pages/auth/verify')) },
           { path: 'forgot-password', lazy: page(() => import('@/pages/auth/forgot-password')) },
           { path: 'reset-password', lazy: page(() => import('@/pages/auth/reset-password')) },
@@ -37,7 +54,7 @@ export const router = createBrowserRouter([
                 // Page errors render inside the shell, so the menu stays usable.
                 errorElement: <RouteError />,
                 children: [
-                  { index: true, lazy: page(() => import('@/pages/dashboard')) },
+                  { index: true, lazy: page(dashboard) },
                   { path: 'profile', lazy: page(() => import('@/pages/profile')) },
                   { path: 'customers', lazy: page(() => import('@/pages/customers')) },
                   { path: 'customers/:id', lazy: page(() => import('@/pages/customers/customer-page')) },

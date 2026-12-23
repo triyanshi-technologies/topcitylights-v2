@@ -29,7 +29,7 @@ export default function SettingsPage() {
   if (!current) return <Navigate to="/settings/company" replace />
 
   return (
-    <div className="flex w-full flex-col">
+    <div className="flex w-full max-w-5xl flex-col">
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <Tabs value={current} onValueChange={(v) => void navigate(`/settings/${v}`)}>
         <TabsList variant="menu" aria-label={t('settings.title')}>

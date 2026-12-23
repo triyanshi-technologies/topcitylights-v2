@@ -162,7 +162,7 @@
     "reference": "Reference: {{id}}"
   },
   "auth": {
-    "brandTitle": "Every customer, follow-up and product in one place",
+    "brandTitle": "Every lighting customer, follow-up and product in one place",
     "signInTitle": "Sign in",
     "signInDescription": "Use your work email to continue",
     "email": "Email",
@@ -205,7 +205,7 @@
     "inviteSubmit": "Set password and sign in",
     "inviteDone": "Your account is ready. Welcome!",
     "inviteUsedTitle": "Invitation already used",
-    "brandDescription": "Sign in to manage your customers, public pool and product catalog with your team",
+    "brandDescription": "Keep contacts, calls and meetings with each buyer together, and link the TopCity lighting products they need",
     "inviteInvalidDescription": "This invitation link is invalid or has expired. Ask your admin to send a new one",
     "linkInvalidDescription": "This link is invalid or has expired",
     "inviteUsedDescription": "This invitation has already been accepted"

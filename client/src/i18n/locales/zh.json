@@ -162,7 +162,7 @@
     "reference": "参考编号：{{id}}"
   },
   "auth": {
-    "brandTitle": "客户、跟进与产品，一站式管理",
+    "brandTitle": "照明客户、跟进与产品，一站式管理",
     "signInTitle": "登录",
     "signInDescription": "请使用您的工作邮箱登录",
     "email": "邮箱",
@@ -205,7 +205,7 @@
     "inviteSubmit": "设置密码并登录",
     "inviteDone": "您的账号已激活，欢迎使用！",
     "inviteUsedTitle": "邀请已被使用",
-    "brandDescription": "登录后即可与团队一起管理客户、公海客户和产品目录",
+    "brandDescription": "集中记录每位买家的联系人、电话和会议，并关联其所需的 TopCity 照明产品",
     "inviteInvalidDescription": "该邀请链接无效或已过期，请联系管理员重新发送邀请",
     "linkInvalidDescription": "该链接无效或已过期",
     "inviteUsedDescription": "该邀请已被接受"

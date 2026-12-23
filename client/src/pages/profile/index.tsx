@@ -19,7 +19,7 @@ export default function ProfilePage() {
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'profile'
 
   return (
-    <div className="flex w-full flex-col">
+    <div className="flex w-full max-w-5xl flex-col">
       <PageHeader title={t('account.title')} description={t('account.description')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'profile' ? {} : { tab: v }, { replace: true })}>
         <TabsList variant="menu" aria-label={t('account.title')}>

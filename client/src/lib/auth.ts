@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import type { LoginEvent } from '@/lib/account'
 import { api, ApiError } from '@/lib/api'
@@ -36,9 +36,14 @@ export interface Me {
 
 export const ME_KEY = ['me'] as const
 
-/** The signed-in user. 401 UNAUTHENTICATED when signed out, 401 MFA_REQUIRED while the second factor is pending. */
+/**
+ * The signed-in user. 401 UNAUTHENTICATED when signed out, 401 MFA_REQUIRED while the second factor is pending.
+ * "Signed out" is an answer too: the next page to ask reuses it. Every sign-in removes the query, so it is asked again.
+ */
+export const meQuery = queryOptions({ queryKey: ME_KEY, queryFn: ({ signal }) => api.get<Me>('/me', signal), retryOnMount: false })
+
 export function useMe() {
-  return useQuery({ queryKey: ME_KEY, queryFn: ({ signal }) => api.get<Me>('/me', signal) })
+  return useQuery(meQuery)
 }
 
 /** Inside the signed-in area (below RequireAuth) the user is always loaded. */

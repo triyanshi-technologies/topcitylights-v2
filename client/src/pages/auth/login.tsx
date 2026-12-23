@@ -44,6 +44,9 @@ export default function LoginPage() {
     onError: () => form.resetField('password', { keepError: false }),
   })
 
+  // Stays busy after success, until the next page is on screen.
+  const busy = login.isPending || login.isSuccess
+
   if (me.data && !me.error) return <Navigate to={redirect} replace />
 
   const googleUrl = `${API_BASE}/auth/oidc/google?redirectTo=${encodeURIComponent(redirect)}`
@@ -88,9 +91,9 @@ export default function LoginPage() {
             <FieldError>{fieldError(t, errors.password)}</FieldError>
           </Field>
 
-          <Button type="submit" size="lg" disabled={login.isPending}>
-            {login.isPending && <Spinner data-icon="inline-start" />}
-            {login.isPending ? t('auth.signingIn') : t('auth.signIn')}
+          <Button type="submit" size="lg" disabled={busy}>
+            {busy && <Spinner data-icon="inline-start" />}
+            {busy ? t('auth.signingIn') : t('auth.signIn')}
           </Button>
 
           <FieldSeparator>{t('auth.or')}</FieldSeparator>
