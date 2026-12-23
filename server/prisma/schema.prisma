@@ -231,7 +231,7 @@ model CompanySettings {
   phone       String?
   email       String?
   website     String?
-  timezone    String   @default("Asia/Kolkata")
+  timezone    String   @default("Asia/Shanghai")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
