@@ -125,7 +125,7 @@ function CompanyForm({ settings }: { settings: CompanySettings }) {
               <FieldLabel htmlFor="company-logoUrl">{t('settings.company.logoUrl')}</FieldLabel>
               <div className="flex items-center gap-2">
                 {/^https:\/\/\S+$/i.test(logoUrl) && (
-                  <img src={logoUrl} alt="" className="size-8 shrink-0 rounded-md border object-contain" />
+                  <img src={logoUrl} alt="" className="h-8 w-auto max-w-40 shrink-0 rounded-md border bg-white object-contain" />
                 )}
                 <Input id="company-logoUrl" type="url" placeholder="https://" aria-invalid={!!errors.logoUrl} {...form.register('logoUrl')} />
               </div>

@@ -109,11 +109,14 @@ describe.skipIf(!TEST_DB)('Phase 2 (e2e)', () => {
     it('branding is public; full settings need sign-in; changes need settings.manage and are logged', async () => {
       expect(
         (await anon().get('/settings/branding').expect(200)).body.data,
-      ).toEqual({ crmName: 'TopCity Light CRM', logoUrl: null });
+      ).toEqual({
+        crmName: 'TopCity Lighting CRM',
+        logoUrl: expect.stringMatching(/^https:\/\/topcitylights\.com\//),
+      });
       await anon().get('/settings').expect(401);
       expect(
         (await as(salesCookie).get('/settings').expect(200)).body.data,
-      ).toMatchObject({ timezone: 'Asia/Kolkata' });
+      ).toMatchObject({ timezone: 'Asia/Shanghai', countryCode: 'CN' });
       await as(salesCookie).patch('/settings', { crmName: 'Nope' }).expect(403);
 
       const res = await as(adminCookie)
