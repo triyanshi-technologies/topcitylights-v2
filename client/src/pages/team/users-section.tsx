@@ -60,8 +60,8 @@ import { LoginHistoryTab } from '@/pages/profile/login-history-tab'
 import { fieldError } from '@/lib/validation'
 
 const STATUS_BADGE: Record<UserStatus, string> = {
-  ACTIVE: 'bg-success/10 text-success',
-  INVITED: 'bg-warning/15 text-foreground',
+  ACTIVE: 'bg-tone-green text-tone-green-fg',
+  INVITED: 'bg-tone-amber text-tone-amber-fg',
   DISABLED: 'bg-muted text-muted-foreground',
 }
 
@@ -146,7 +146,7 @@ export function UsersSection() {
         ) : (
           <div className="overflow-x-auto rounded-lg border">
             <Table>
-              <TableHeader className="bg-field">
+              <TableHeader className="bg-table-head">
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t('team.users.user')}</TableHead>
                   <TableHead>{t('team.users.role')}</TableHead>

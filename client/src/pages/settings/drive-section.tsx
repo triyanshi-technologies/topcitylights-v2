@@ -140,7 +140,7 @@ function Connected({ status }: { status: Extract<DriveStatus, { connected: true 
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             {t('settings.drive.title')}
-            <Badge className="bg-success/10 text-success">{t('settings.drive.connected')}</Badge>
+            <Badge className="bg-tone-green text-tone-green-fg">{t('settings.drive.connected')}</Badge>
           </CardTitle>
           <CardDescription>{t('settings.drive.connectedDescription')}</CardDescription>
           <CardAction>

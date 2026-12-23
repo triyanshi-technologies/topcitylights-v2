@@ -80,9 +80,9 @@ function ChangePasswordCard() {
       </CardHeader>
       <form noValidate onSubmit={form.handleSubmit((v) => change.mutate(v))}>
         <CardContent>
-          <FieldGroup className="max-w-sm">
+          <FieldGroup className="grid items-start gap-4 lg:grid-cols-3">
             {otherError && (
-              <Alert variant="destructive">
+              <Alert variant="destructive" className="col-span-full">
                 <CircleAlertIcon />
                 <AlertDescription>
                   {errorMessage(change.error)}{' '}
@@ -138,7 +138,7 @@ function TwoFactorCard() {
         <CardTitle className="flex items-center gap-2">
           {t('account.mfaTitle')}
           {mfaEnabled ? (
-            <Badge className="bg-success/10 text-success">{t('account.mfaOn')}</Badge>
+            <Badge className="bg-tone-green text-tone-green-fg">{t('account.mfaOn')}</Badge>
           ) : (
             <Badge variant="secondary">{t('account.mfaOff')}</Badge>
           )}

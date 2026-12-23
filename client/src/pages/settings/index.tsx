@@ -1,4 +1,4 @@
-import { LockIcon } from 'lucide-react'
+import { BuildingIcon, HardDriveIcon, HashIcon, ListIcon, LockIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { ListEmpty } from '@/components/list-states'
@@ -11,6 +11,7 @@ import { DriveSection } from './drive-section'
 import { ListsSection } from './lists-section'
 
 const SECTIONS = ['company', 'lists', 'customer-code', 'drive'] as const
+const ICONS = { company: BuildingIcon, lists: ListIcon, 'customer-code': HashIcon, drive: HardDriveIcon }
 
 /**
  * `/settings/:section`. Each section has its own path: Google sends the browser back to
@@ -28,15 +29,19 @@ export default function SettingsPage() {
   if (!current) return <Navigate to="/settings/company" replace />
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col">
+    <div className="flex w-full flex-col">
       <PageHeader title={t('settings.title')} description={t('settings.description')} />
       <Tabs value={current} onValueChange={(v) => void navigate(`/settings/${v}`)}>
-        <TabsList variant="line" className="w-full justify-start overflow-x-auto overflow-y-hidden">
-          {SECTIONS.map((s) => (
-            <TabsTrigger key={s} value={s} className="flex-none">
-              {t(`settings.tabs.${s}` as const)}
-            </TabsTrigger>
-          ))}
+        <TabsList variant="menu" aria-label={t('settings.title')}>
+          {SECTIONS.map((s) => {
+            const Icon = ICONS[s]
+            return (
+              <TabsTrigger key={s} value={s}>
+                <Icon />
+                {t(`settings.tabs.${s}` as const)}
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
         <TabsContent value="company" className="pt-4">
           <CompanySection />

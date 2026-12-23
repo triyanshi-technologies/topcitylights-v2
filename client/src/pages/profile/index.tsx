@@ -1,3 +1,4 @@
+import { HistoryIcon, MonitorSmartphoneIcon, ShieldCheckIcon, UserIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router'
 import { PageHeader } from '@/components/page-header'
@@ -9,6 +10,7 @@ import { SecurityTab } from './security-tab'
 
 const TABS = ['profile', 'security', 'devices', 'logins'] as const
 type Tab = (typeof TABS)[number]
+const ICONS = { profile: UserIcon, security: ShieldCheckIcon, devices: MonitorSmartphoneIcon, logins: HistoryIcon }
 
 /** The signed-in user's own account. The tab lives in the URL (?tab=), so it survives reloads and links. */
 export default function ProfilePage() {
@@ -17,14 +19,19 @@ export default function ProfilePage() {
   const tab: Tab = TABS.find((x) => x === params.get('tab')) ?? 'profile'
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col">
+    <div className="flex w-full flex-col">
       <PageHeader title={t('account.title')} description={t('account.description')} />
       <Tabs value={tab} onValueChange={(v) => setParams(v === 'profile' ? {} : { tab: v }, { replace: true })}>
-        <TabsList variant="line" className="w-full">
-          <TabsTrigger value="profile">{t('account.tabs.profile')}</TabsTrigger>
-          <TabsTrigger value="security">{t('account.tabs.security')}</TabsTrigger>
-          <TabsTrigger value="devices">{t('account.tabs.devices')}</TabsTrigger>
-          <TabsTrigger value="logins">{t('account.tabs.logins')}</TabsTrigger>
+        <TabsList variant="menu" aria-label={t('account.title')}>
+          {TABS.map((x) => {
+            const Icon = ICONS[x]
+            return (
+              <TabsTrigger key={x} value={x}>
+                <Icon />
+                {t(`account.tabs.${x}`)}
+              </TabsTrigger>
+            )
+          })}
         </TabsList>
         <TabsContent value="profile" className="pt-4">
           <ProfileTab />

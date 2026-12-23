@@ -148,7 +148,7 @@ export function ListsSection() {
         ) : (
           <div className="max-h-128 overflow-auto rounded-lg border">
             <Table>
-              <TableHeader className="sticky top-0 z-1 bg-field">
+              <TableHeader className="sticky top-0 z-1 bg-table-head">
                 <TableRow className="hover:bg-transparent">
                   <TableHead>{t('settings.lists.name')}</TableHead>
                   <TableHead>{t('settings.lists.code')}</TableHead>

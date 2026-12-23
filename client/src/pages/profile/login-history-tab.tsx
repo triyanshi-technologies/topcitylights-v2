@@ -1,7 +1,8 @@
 import type { ParseKeys } from 'i18next'
 import { CheckCircle2Icon, Clock3Icon, XCircleIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { ListEmpty, LoadError, LoadMore, RowsSkeleton } from '@/components/list-states'
+import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
+import { PageNav } from '@/components/page-nav'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
@@ -15,7 +16,7 @@ export function LoginHistoryTab({ userId }: { userId?: string } = {}) {
   const { t } = useTranslation()
   const logins = usePaged<LoginEvent>(
     userId ? ['users', userId, 'logins'] : LOGINS_KEY,
-    `${userId ? `/users/${userId}` : '/me'}/logins?limit=20`,
+    `${userId ? `/users/${userId}` : '/me'}/logins`,
   )
 
   return (
@@ -41,7 +42,7 @@ export function LoginHistoryTab({ userId }: { userId?: string } = {}) {
                 </li>
               ))}
             </ul>
-            <LoadMore {...logins} />
+            <PageNav {...logins} />
           </>
         )}
       </CardContent>

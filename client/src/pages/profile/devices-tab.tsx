@@ -88,7 +88,7 @@ export function DevicesTab({ userId }: { userId?: string } = {}) {
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                       <span className="flex flex-wrap items-center gap-2 font-medium">
                         {deviceName(t, s)}
-                        {s.current && <Badge className="bg-success/10 text-success">{t('account.thisDevice')}</Badge>}
+                        {s.current && <Badge className="bg-tone-green text-tone-green-fg">{t('account.thisDevice')}</Badge>}
                       </span>
                       <span className="text-sm text-muted-foreground">
                         {locationLabel(t, s.location)}

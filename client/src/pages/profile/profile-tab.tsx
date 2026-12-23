@@ -56,7 +56,7 @@ export function ProfileTab() {
   const last = user.lastLogin
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="grid items-start gap-4 xl:grid-cols-[2fr_1fr]">
       <Card>
         <CardHeader>
           <CardTitle>{t('account.profileTitle')}</CardTitle>

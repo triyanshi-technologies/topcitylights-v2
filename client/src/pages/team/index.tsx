@@ -1,4 +1,4 @@
-import { LockIcon } from 'lucide-react'
+import { LockIcon, ShieldIcon, UsersIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { ListEmpty } from '@/components/list-states'
@@ -27,12 +27,13 @@ export default function TeamPage() {
   if (!current) return <Navigate to={`/team/${allowed[0].id}`} replace />
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col">
+    <div className="flex w-full flex-col">
       <PageHeader title={t('team.title')} description={t('team.description')} />
       <Tabs value={current.id} onValueChange={(v) => void navigate(`/team/${v}`)}>
-        <TabsList variant="line" className="w-full justify-start">
+        <TabsList variant="menu" aria-label={t('team.title')}>
           {allowed.map((s) => (
-            <TabsTrigger key={s.id} value={s.id} className="flex-none">
+            <TabsTrigger key={s.id} value={s.id}>
+              {s.id === 'users' ? <UsersIcon /> : <ShieldIcon />}
               {t(`team.tabs.${s.id}`)}
             </TabsTrigger>
           ))}

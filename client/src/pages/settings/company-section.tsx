@@ -125,7 +125,7 @@ function CompanyForm({ settings }: { settings: CompanySettings }) {
               <FieldLabel htmlFor="company-logoUrl">{t('settings.company.logoUrl')}</FieldLabel>
               <div className="flex items-center gap-2">
                 {/^https:\/\/\S+$/i.test(logoUrl) && (
-                  <img src={logoUrl} alt="" className="h-8 w-auto max-w-40 shrink-0 rounded-md border bg-white object-contain" />
+                  <img src={logoUrl} alt="" className="h-auto max-h-8 w-auto max-w-40 shrink-0 rounded-md border bg-white object-contain" />
                 )}
                 <Input id="company-logoUrl" type="url" placeholder={t('settings.company.logoHint')} aria-invalid={!!errors.logoUrl} {...form.register('logoUrl')} />
               </div>
@@ -141,7 +141,7 @@ function CompanyForm({ settings }: { settings: CompanySettings }) {
           <CardDescription>{t('settings.company.detailsDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+          <FieldGroup className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {text('legalName', 'settings.company.legalName', { className: 'sm:col-span-2' })}
             {text('address', 'customers.fields.address', { className: 'sm:col-span-2' })}
             {text('city', 'customers.fields.city')}
