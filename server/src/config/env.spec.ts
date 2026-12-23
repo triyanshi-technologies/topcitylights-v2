@@ -34,6 +34,16 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...base, GOOGLE_CLIENT_ID: 'id' })).toThrow(/GOOGLE_CLIENT_SECRET/);
   });
 
+  it('MAIL_FROM drops pasted quotes and names a bad value', () => {
+    const from = (MAIL_FROM: string) => validateEnv({ ...base, MAIL_FROM }).MAIL_FROM;
+    expect(from('"TopCity CRM <a@b.com>"')).toBe('TopCity CRM <a@b.com>');
+    expect(from('"TopCity, CRM" <a@b.com>')).toBe('"TopCity, CRM" <a@b.com>');
+    expect(from('a@b.com')).toBe('a@b.com');
+    for (const bad of ['', 'TopCity CRM <a@b.com', 'MAIL_FROM="TopCity CRM <a@b.com>"', 'a@b.com, c@d.com']) {
+      expect(() => from(bad)).toThrow(/MAIL_FROM: must look like/);
+    }
+  });
+
   it('GEOIP_ENABLED defaults to true and parses "false"', () => {
     expect(validateEnv(base).GEOIP_ENABLED).toBe(true);
     expect(validateEnv({ ...base, GEOIP_ENABLED: 'false' }).GEOIP_ENABLED).toBe(false);

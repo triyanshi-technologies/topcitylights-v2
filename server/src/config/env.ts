@@ -23,7 +23,16 @@ const envSchema = z
     /** Resend API key (re_...). Unset: mail is written to the log instead (dev). */
     RESEND_API_KEY: z.string().startsWith('re_', 'RESEND_API_KEY must start with re_').optional(),
     /** Must be on a domain verified in Resend. */
-    MAIL_FROM: z.string().default('TopCity CRM <no-reply@topcity.com>'),
+    MAIL_FROM: z
+      .string()
+      // Hosting dashboards keep the quotes a .env file drops.
+      .transform((v) => v.trim().replace(/^(["'])(.*)\1$/, '$2').trim())
+      .pipe(
+        z.string().regex(/^(?:[^<>]*<[^\s<>@]+@[^\s<>@]+>|[^\s<>@,;]+@[^\s<>@,;]+)$/, {
+          error: (i) => `must look like: TopCity CRM <no-reply@example.com> (got: ${String(i.input)})`,
+        }),
+      )
+      .default('TopCity CRM <no-reply@topcity.com>'),
     /** IP → country lookups (api.country.is) for login history. "false" turns them off. */
     GEOIP_ENABLED: z.stringbool().default(true),
   })
