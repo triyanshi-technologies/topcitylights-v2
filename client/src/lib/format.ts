@@ -13,6 +13,13 @@ export function formatDateTime(value: string | Date | null | undefined) {
     : ''
 }
 
+/** "12/23, 09:41" for lists; the year shows only when it isn't this one. */
+export function formatShortDateTime(value: string) {
+  const d = new Date(value)
+  if (d.getFullYear() !== new Date().getFullYear()) return formatDate(d)
+  return d.toLocaleString(locale(), { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+}
+
 /** "3 hours ago" for recent dates, the date after a week. */
 export function formatRelative(value: string | Date) {
   const seconds = (new Date(value).getTime() - Date.now()) / 1000

@@ -12,11 +12,12 @@ import { useCan } from '@/lib/auth'
 import { canPickOwner, customerKey, useCustomer, type BulkAction, type Customer } from '@/lib/customers'
 import { CustomerActionDialog } from './bulk-bar'
 import { ContactsTab } from './contacts-tab'
+import { MailTab } from './mail-tab'
 import { OverviewTab } from './overview-tab'
 import { ProductsTab } from './products-tab'
 import { TimelineTab } from './timeline-tab'
 
-const TABS = ['overview', 'contacts', 'timeline', 'products'] as const
+const TABS = ['overview', 'contacts', 'timeline', 'mail', 'products'] as const
 type Tab = (typeof TABS)[number]
 
 /** `/customers/:id`. A customer outside the user's scope is a 404 from the server. */
@@ -39,6 +40,7 @@ export default function CustomerPage() {
   }
   const c = customer.data
   const canEdit = can('customer.update')
+  const canMail = can('mail.send') || can('mail.read_others')
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col">
@@ -95,6 +97,11 @@ export default function CustomerPage() {
           <TabsTrigger value="timeline" className="flex-none">
             {t('customers.tabs.timeline')}
           </TabsTrigger>
+          {canMail && (
+            <TabsTrigger value="mail" className="flex-none">
+              {t('customers.tabs.mail')}
+            </TabsTrigger>
+          )}
           <TabsTrigger value="products" className="flex-none">
             {t('customers.tabs.products')}
           </TabsTrigger>
@@ -108,6 +115,11 @@ export default function CustomerPage() {
         <TabsContent value="timeline" className="pt-4">
           <TimelineTab customer={c} canEdit={canEdit} />
         </TabsContent>
+        {canMail && (
+          <TabsContent value="mail" className="pt-4">
+            <MailTab customer={c} />
+          </TabsContent>
+        )}
         <TabsContent value="products" className="pt-4">
           <ProductsTab customer={c} canEdit={canEdit} />
         </TabsContent>

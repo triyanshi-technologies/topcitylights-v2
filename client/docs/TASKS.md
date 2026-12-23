@@ -87,7 +87,18 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 ## Task 11: Dashboard
 - [x] Cards: customers, new this month, my customers, active team members; recently active customers; recent changes (audit.view). Each shown only with its permission
 
-## Task 12: Final polish
+## Task 12: Mail
+Covers the server's Phase 5 list on sample data (`src/lib/mail-sample.ts`); nothing is sent until that API exists.
+- [x] `/mail`: Inbox, Sent, Drafts, Starred, Trash, Outbox, own folders and labels, contacts, account and salesperson pickers, sort, page numbers; all in the URL
+- [x] Search: subject, body, attachment names; filters
+- [x] Read, star, label, move, trash, delete for good; bulk actions
+- [x] Compose: Cc/Bcc, reply, reply all, forward, own signature and templates, drafts, attachments, scheduled send
+- [x] Mail tab on each customer, matched by contact email
+- [x] HTML mail: DOMPurify, a frame without scripts, remote images blocked until asked for
+- [ ] Connect to the mail API: replace the store in `src/lib/mail.ts`; attachments served through the API
+- [ ] Provider setup per mailbox (server decision on hold)
+
+## Task 13: Final polish
 - [ ] Accessibility pass (keyboard, focus, labels, contrast)
 - [ ] Bundle splitting and performance check
 - [ ] Translation review: every screen in 中文
