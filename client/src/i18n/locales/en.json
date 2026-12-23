@@ -53,16 +53,14 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "welcomeDescription": "Welcome back, {{name}}",
-    "totalCustomers": "Customers",
-    "newThisMonth": "New this month",
+    "welcomeDescription": "Welcome back, {{name}}. Here are the last 30 days",
     "myCustomers": "My customers",
-    "activeUsers": "Active team members",
     "recentCustomersTitle": "Recently active customers",
     "recentCustomersDescription": "The latest follow-ups and changes",
     "viewAll": "View all",
     "recentChangesTitle": "Recent changes",
-    "recentChangesDescription": "The latest entries in the audit log"
+    "recentChangesDescription": "The latest entries in the audit log",
+    "ofAll": "of {{total}} in total"
   },
   "reports": {
     "title": "Reports",

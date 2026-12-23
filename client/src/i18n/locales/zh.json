@@ -53,16 +53,14 @@
   },
   "dashboard": {
     "title": "仪表盘",
-    "welcomeDescription": "欢迎回来，{{name}}",
-    "totalCustomers": "客户总数",
-    "newThisMonth": "本月新增",
+    "welcomeDescription": "欢迎回来，{{name}}。以下是最近 30 天的情况",
     "myCustomers": "我的客户",
-    "activeUsers": "在职成员",
     "recentCustomersTitle": "最近活跃的客户",
     "recentCustomersDescription": "最新的跟进与修改",
     "viewAll": "查看全部",
     "recentChangesTitle": "最近变更",
-    "recentChangesDescription": "审计日志中的最新记录"
+    "recentChangesDescription": "审计日志中的最新记录",
+    "ofAll": "共 {{total}} 个客户"
   },
   "reports": {
     "title": "报表",

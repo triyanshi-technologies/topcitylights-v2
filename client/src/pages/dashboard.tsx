@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ParseKeys } from 'i18next'
-import { ArrowRightIcon, CalendarPlusIcon, ContactRoundIcon, FileClockIcon, UserRoundCheckIcon, UsersIcon, type LucideIcon } from 'lucide-react'
+import { AlarmClockIcon, ArrowRightIcon, ChartColumnIcon, ContactRoundIcon, FileClockIcon, PhoneCallIcon, PlusIcon, UserPlusIcon, UserRoundCheckIcon } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router'
+import { StatTile } from '@/components/charts'
 import { ListEmpty, LoadError, RowsSkeleton } from '@/components/list-states'
 import { PageHeader } from '@/components/page-header'
+import { BreakdownCard, QuietCard, TrendCard } from '@/components/report-parts'
 import { TypeBadge } from '@/components/type-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,88 +15,98 @@ import { api } from '@/lib/api'
 import type { AuditEntry } from '@/lib/audit'
 import { useCan, useCurrentUser } from '@/lib/auth'
 import type { CustomerRow } from '@/lib/customers'
-import { formatRelative, qs } from '@/lib/format'
-import { useUsers } from '@/lib/team'
-import { TONES, type Tone } from '@/lib/tone'
+import { formatRelative } from '@/lib/format'
+import { presetRange, quietLink, useReport } from '@/lib/reports'
 import { useAuditText } from '@/lib/use-audit-text'
 import { displayName } from '@/lib/user'
-import { cn } from '@/lib/utils'
+import { CustomerDialog } from '@/pages/customers/customer-dialog'
 
-const startOfMonth = () => {
-  const d = new Date()
-  return new Date(d.getFullYear(), d.getMonth(), 1).toISOString()
-}
-
-function useCount(filters: Record<string, string | undefined>, enabled: boolean) {
-  return useQuery({
-    queryKey: ['customers', 'count', 'dashboard', filters],
-    queryFn: ({ signal }) => api.get<{ count: number }>(`/customers/count${qs(filters)}`, signal),
-    enabled,
-  })
-}
-
-/** Summary cards and recent activity, each shown only to users who may see that data. */
+/** What needs attention and how the last 30 days went, each part shown only to users who may see that data. */
 export default function DashboardPage() {
   const { t } = useTranslation()
   const user = useCurrentUser()
   const can = useCan()
   const customers = can('customer.read')
-  const total = useCount({}, customers)
-  const thisMonth = useCount({ createdFrom: startOfMonth() }, customers)
-  const mine = useCount({ ownerId: user.id }, customers)
-  const team = useUsers(can('user.manage'))
-
-  const stats: { label: ParseKeys; value?: number; icon: LucideIcon; tone: Tone; to?: string; show: boolean }[] = [
-    { label: 'dashboard.totalCustomers', value: total.data?.count, icon: ContactRoundIcon, tone: 'blue', to: '/customers', show: customers },
-    { label: 'dashboard.newThisMonth', value: thisMonth.data?.count, icon: CalendarPlusIcon, tone: 'green', to: '/customers', show: customers },
-    { label: 'dashboard.myCustomers', value: mine.data?.count, icon: UserRoundCheckIcon, tone: 'amber', to: `/customers?ownerId=${user.id}`, show: customers },
-    {
-      label: 'dashboard.activeUsers',
-      value: team.data?.filter((u) => u.status === 'ACTIVE').length,
-      icon: UsersIcon,
-      tone: 'violet',
-      to: '/team/users',
-      show: can('user.manage'),
-    },
-  ]
+  const [creating, setCreating] = useState(false)
+  const report = useReport(presetRange('last30'), { enabled: customers })
+  const r = report.data
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader className="mb-0" title={t('dashboard.title')} description={t('dashboard.welcomeDescription', { name: displayName(user) })} />
+      <PageHeader
+        className="mb-0"
+        title={t('dashboard.title')}
+        description={t('dashboard.welcomeDescription', { name: displayName(user) })}
+        actions={
+          <>
+            {customers && (
+              <Button variant="outline" asChild>
+                <Link to="/reports">
+                  <ChartColumnIcon data-icon="inline-start" />
+                  {t('nav.reports')}
+                </Link>
+              </Button>
+            )}
+            {can('customer.create') && (
+              <Button onClick={() => setCreating(true)}>
+                <PlusIcon data-icon="inline-start" />
+                {t('customers.new')}
+              </Button>
+            )}
+          </>
+        }
+      />
 
-      {stats.some((s) => s.show) && (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {stats
-            .filter((s) => s.show)
-            .map((s) => (
-              <Link
-                key={s.label}
-                to={s.to ?? '#'}
-                className={cn(
-                  'flex items-center gap-4 rounded-lg border p-4 transition-shadow outline-none hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring',
-                  TONES[s.tone].soft,
-                )}
-              >
-                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-lg bg-card', TONES[s.tone].icon)}>
-                  <s.icon className="size-5" />
-                </span>
-                <span className="flex flex-col">
-                  <span className="text-sm text-muted-foreground">{t(s.label)}</span>
-                  {s.value === undefined ? (
-                    <Skeleton className="mt-1 h-7 w-12" />
-                  ) : (
-                    <span className="text-2xl font-semibold tabular-nums">{s.value.toLocaleString()}</span>
-                  )}
-                </span>
-              </Link>
-            ))}
-        </div>
-      )}
+      {customers &&
+        (report.error ? (
+          <LoadError error={report.error} onRetry={() => void report.refetch()} />
+        ) : !r ? (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {Array.from({ length: 4 }, (_, i) => (
+                <Skeleton key={i} className="h-24" />
+              ))}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              {Array.from({ length: 3 }, (_, i) => (
+                <Skeleton key={i} className="h-72" />
+              ))}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <StatTile label={t('reports.quiet')} value={r.totals.quiet} note={t('reports.quietNote', { days: r.period.quietDays })} icon={AlarmClockIcon} tone="amber" to={quietLink()} />
+              <StatTile label={t('reports.followUps')} value={r.totals.followUps.current} change={r.totals.followUps} icon={PhoneCallIcon} tone="teal" to="/reports" />
+              <StatTile label={t('reports.added')} value={r.totals.added.current} change={r.totals.added} icon={UserPlusIcon} tone="green" to="/customers" />
+              {user.role.dataScope === 'ALL' ? (
+                <StatTile
+                  label={t('dashboard.myCustomers')}
+                  value={r.team.find((m) => m.id === user.id)?.customers ?? 0}
+                  note={t('dashboard.ofAll', { total: r.totals.customers.toLocaleString() })}
+                  icon={UserRoundCheckIcon}
+                  tone="blue"
+                  to={`/customers?ownerId=${user.id}`}
+                />
+              ) : (
+                <StatTile label={t('reports.customers')} value={r.totals.customers} icon={ContactRoundIcon} tone="blue" to="/customers" />
+              )}
+            </div>
+            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              <TrendCard report={r} measure="followUps" />
+              <TrendCard report={r} measure="added" />
+              <BreakdownCard report={r} by="type" className="lg:max-xl:col-span-2" />
+            </div>
+          </>
+        ))}
 
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+        {r && <QuietCard report={r} limit={6} />}
         {customers && <RecentCustomers />}
         {can('audit.view') && <RecentChanges />}
       </div>
+
+      {creating && <CustomerDialog onClose={() => setCreating(false)} />}
     </div>
   )
 }
@@ -154,7 +166,7 @@ function RecentChanges() {
   const text = useAuditText()
   const log = useQuery({
     queryKey: ['audit', 'dashboard'],
-    queryFn: ({ signal }) => api.page<AuditEntry>('/audit-logs?limit=8', signal),
+    queryFn: ({ signal }) => api.page<AuditEntry>('/audit-logs?limit=6', signal),
   })
 
   return (
