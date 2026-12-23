@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
+import { skipRows } from '../common/paging.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { hasPermission } from '../rbac/permission.policy.js';
@@ -17,7 +18,8 @@ import { diff } from './customer-diff.js';
 import {
   decodeCursor,
   encodeCursor,
-  SORTS,
+  cursorSort,
+  customerOrder,
   type CustomerCreate,
   type CustomerFilter,
   type CustomerListQuery,
@@ -77,30 +79,35 @@ const toRow = (r: ListRow) => ({
 export class CustomersService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Keyset paging: no OFFSET, no total. */
+  /** By cursor (keyset: no OFFSET, no total) or by page number. */
   async list(user: AuthUser, q: CustomerListQuery) {
-    const sort = SORTS[q.sort];
+    const sort = cursorSort(q);
     const where = [customerWhere(user, q)];
     if (q.cursor) {
       const c = decodeCursor(q.cursor);
-      const after = c && sort.after(...c);
+      const after = c && sort?.after(...c);
       if (!after)
         throw new AppError(400, ErrorCode.BAD_REQUEST, 'Invalid cursor');
       where.push(after);
     }
-    const rows = await this.prisma.base.customer.findMany({
-      where: { AND: where },
-      orderBy: sort.orderBy,
-      take: q.limit + 1,
-      select: listSelect,
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.base.customer.findMany({
+        where: { AND: where },
+        orderBy: customerOrder(q),
+        skip: skipRows(q),
+        take: q.limit + 1,
+        select: listSelect,
+      }),
+      q.page ? this.prisma.base.customer.count({ where: { AND: where } }) : undefined,
+    ]);
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
     return new Page(
       page.map(toRow),
-      rows.length > q.limit && last
+      sort && rows.length > q.limit && last
         ? encodeCursor(sort.value(last), last.id)
         : null,
+      total,
     );
   }
 

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
+import { skipRows } from '../common/paging.js';
 import { findVisible } from '../customers/customer-access.js';
 import { decodeCursor, encodeCursor } from '../customers/customer.schemas.js';
 import { PrismaService, type Tx } from '../prisma/prisma.service.js';
@@ -48,17 +49,23 @@ export class CustomerProductsService {
       if (!c || !at || Number.isNaN(at.getTime())) throw new AppError(400, ErrorCode.BAD_REQUEST, 'Invalid cursor');
       after = { createdAt: { gte: at }, OR: [{ createdAt: { gt: at } }, { productId: { gt: c[1] } }] };
     }
-    const rows = await this.prisma.base.customerProduct.findMany({
-      where: { customerId, ...after },
-      orderBy: [{ createdAt: 'asc' }, { productId: 'asc' }],
-      take: q.limit + 1,
-      select,
-    });
+    const where = { customerId, ...after };
+    const [rows, total] = await Promise.all([
+      this.prisma.base.customerProduct.findMany({
+        where,
+        orderBy: [{ createdAt: 'asc' }, { productId: 'asc' }],
+        skip: skipRows(q),
+        take: q.limit + 1,
+        select,
+      }),
+      q.page ? this.prisma.base.customerProduct.count({ where }) : undefined,
+    ]);
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
     return new Page(
       page.map(view),
       rows.length > q.limit && last ? encodeCursor(last.createdAt.toISOString(), last.productId) : null,
+      total,
     );
   }
 

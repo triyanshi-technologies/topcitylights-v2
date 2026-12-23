@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cursorSort,
   customerCreateSchema,
+  customerListSchema,
+  customerOrder,
   decodeCursor,
   encodeCursor,
   escapeLike,
@@ -82,5 +85,20 @@ describe('cursors', () => {
       lastActivityAt: { lte: at },
       OR: [{ lastActivityAt: { lt: at } }, { id: { lt: ID } }],
     });
+  });
+
+  it('orders by column and direction; only the usual order has cursors', () => {
+    const q = (o: object) => customerListSchema.parse(o);
+    expect(customerOrder(q({}))).toEqual([{ codeNumber: 'desc' }]);
+    expect(customerOrder(q({ sort: 'name', dir: 'desc' }))[0]).toEqual({
+      nameKey: 'desc',
+    });
+    expect(customerOrder(q({ sort: 'grade' }))[0]).toEqual({
+      grade: { sortOrder: 'asc' },
+    });
+    expect(cursorSort(q({ sort: 'name' }))).toBe(SORTS.name);
+    expect(cursorSort(q({ sort: 'name', dir: 'desc' }))).toBeUndefined();
+    expect(cursorSort(q({ sort: 'owner' }))).toBeUndefined();
+    expect(customerListSchema.safeParse({ sort: 'x' }).success).toBe(false);
   });
 });

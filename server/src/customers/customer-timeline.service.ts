@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
+import { pageNumber, skipRows } from '../common/paging.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { findVisible } from './customer-access.js';
@@ -25,6 +26,7 @@ export const noteSchema = z.object({
 export const noteUpdateSchema = noteSchema.partial();
 export const eventsQuerySchema = z.object({
   cursor: bigintId.optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 export const eventIdParam = bigintId;
@@ -53,16 +55,22 @@ export class CustomerTimelineService {
   /** Newest first, keyset on id. */
   async list(user: AuthUser, customerId: string, q: EventsQuery) {
     await findVisible(this.prisma, user, customerId);
-    const rows = await this.prisma.base.customerEvent.findMany({
-      where: { customerId, ...(q.cursor && { id: { lt: BigInt(q.cursor) } }) },
-      orderBy: { id: 'desc' },
-      take: q.limit + 1,
-      select,
-    });
+    const where = { customerId, ...(q.cursor && { id: { lt: BigInt(q.cursor) } }) };
+    const [rows, total] = await Promise.all([
+      this.prisma.base.customerEvent.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        skip: skipRows(q),
+        take: q.limit + 1,
+        select,
+      }),
+      q.page ? this.prisma.base.customerEvent.count({ where }) : undefined,
+    ]);
     const page = rows.slice(0, q.limit);
     return new Page(
       page.map(view),
       rows.length > q.limit ? page.at(-1)!.id.toString() : null,
+      total,
     );
   }
 

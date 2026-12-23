@@ -1,6 +1,7 @@
 import { ApiCookieAuth } from '@nestjs/swagger';
 import { Controller, Get, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { pageNumber } from '../common/paging.js';
 import { RequirePermission } from '../rbac/permission.policy.js';
 import { AuditService } from './audit.service.js';
 
@@ -15,6 +16,7 @@ export const auditQuerySchema = z.object({
   from: isoDate.optional(),
   to: isoDate.optional(),
   cursor: z.string().max(200).optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 

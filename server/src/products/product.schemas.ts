@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { pageNumber, sortDir } from '../common/paging.js';
 import { text } from '../customers/customer.schemas.js';
+import type { Prisma } from '../generated/prisma/client.js';
 
 const fields = {
   name: z.string().trim().min(1, 'Required').max(200),
@@ -14,7 +16,11 @@ export const productListSchema = z.object({
   /** Name or SKU contains, ignoring case. */
   q: z.string().trim().max(100).optional(),
   active: z.stringbool().optional(),
+  /** Anything but name, ascending, only works with `page`. */
+  sort: z.enum(['name', 'sku', 'updatedAt']).default('name'),
+  dir: sortDir,
   cursor: z.string().max(500).optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 export const customerProductSchema = z.object({ note: text(1000) });
@@ -24,6 +30,7 @@ export const customerProductsAddSchema = z.object({
 });
 export const customerProductsQuerySchema = z.object({
   cursor: z.string().max(500).optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
 
@@ -33,6 +40,19 @@ export type ProductListQuery = z.infer<typeof productListSchema>;
 export type CustomerProductInput = z.infer<typeof customerProductSchema>;
 export type CustomerProductsAdd = z.infer<typeof customerProductsAddSchema>;
 export type CustomerProductsQuery = z.infer<typeof customerProductsQuerySchema>;
+
+/** The list's order; undefined `dir` means newest first for dates and A-Z for the rest. */
+export function productOrder({ sort, dir }: Pick<ProductListQuery, 'sort' | 'dir'>): Prisma.ProductOrderByWithRelationInput[] {
+  const d = dir ?? 'asc';
+  switch (sort) {
+    case 'name':
+      return [{ name: d }, { id: d }];
+    case 'sku':
+      return [{ sku: d }];
+    case 'updatedAt':
+      return [{ updatedAt: dir ?? 'desc' }, { id: 'asc' }];
+  }
+}
 
 /** What every product response carries. The Drive file id only appears inside imageUrl, as a cache key. */
 export const productSelect = {

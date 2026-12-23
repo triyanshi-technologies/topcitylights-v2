@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageNumber, sortDir } from '../common/paging.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { ISO_COUNTRY_CODES } from '../settings/lookup-lists.js';
 
@@ -91,8 +92,22 @@ export const customerFilterSchema = z.object({
   createdTo: z.coerce.date().optional(),
 });
 export const customerListSchema = customerFilterSchema.extend({
-  sort: z.enum(['newest', 'name', 'lastActivity']).default('newest'),
+  /** All but the first three only work with `page`, as does `dir`. */
+  sort: z
+    .enum([
+      'newest',
+      'name',
+      'lastActivity',
+      'type',
+      'grade',
+      'location',
+      'owner',
+      'createdAt',
+    ])
+    .default('newest'),
+  dir: sortDir,
   cursor: z.string().max(500).optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(100).default(25),
 });
 export type CustomerFilter = z.infer<typeof customerFilterSchema>;
@@ -134,7 +149,6 @@ interface CursorRow {
   lastActivityAt: Date;
 }
 interface Sort {
-  orderBy: Prisma.CustomerOrderByWithRelationInput[];
   value(row: CursorRow): string;
   /** The rows after the cursor; null when the value is not one this sort produces. */
   after(value: string, id: string): Prisma.CustomerWhereInput | null;
@@ -145,15 +159,13 @@ interface Sort {
  * Two-column cursors lead with the inclusive bound (gte/lte): Postgres can't range-scan
  * `a > x OR (a = x AND id > y)` alone, and filtered every earlier row (130k at 200k customers).
  */
-export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
+export const SORTS: Record<'newest' | 'name' | 'lastActivity', Sort> = {
   newest: {
-    orderBy: [{ codeNumber: 'desc' }],
     value: (r) => r.codeNumber.toString(),
     after: (v) =>
       /^\d{1,19}$/.test(v) ? { codeNumber: { lt: BigInt(v) } } : null,
   },
   name: {
-    orderBy: [{ nameKey: 'asc' }, { id: 'asc' }],
     value: (r) => r.nameKey ?? '',
     after: (v, id) => ({
       nameKey: { gte: v },
@@ -161,7 +173,6 @@ export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
     }),
   },
   lastActivity: {
-    orderBy: [{ lastActivityAt: 'desc' }, { id: 'desc' }],
     value: (r) => r.lastActivityAt.toISOString(),
     after: (v, id) => {
       const at = new Date(v);
@@ -174,6 +185,47 @@ export const SORTS: Record<CustomerListQuery['sort'], Sort> = {
     },
   },
 };
+
+/** The sort to page through by cursor; undefined when this order only has page numbers. */
+export const cursorSort = (
+  q: Pick<CustomerListQuery, 'sort' | 'dir'>,
+): Sort | undefined =>
+  q.dir ? undefined : (SORTS as Partial<Record<string, Sort>>)[q.sort];
+
+/** The list's order. Type and grade follow the admin's order in Settings, not the alphabet. */
+export function customerOrder({
+  sort,
+  dir,
+}: Pick<
+  CustomerListQuery,
+  'sort' | 'dir'
+>): Prisma.CustomerOrderByWithRelationInput[] {
+  const d = dir ?? 'asc';
+  const newestFirst = dir ?? 'desc';
+  // ponytail: type, grade, location, owner and createdAt sort without an index; add one if lists get slow.
+  switch (sort) {
+    case 'newest':
+      return [{ codeNumber: newestFirst }];
+    case 'lastActivity':
+      return [{ lastActivityAt: newestFirst }, { id: newestFirst }];
+    case 'createdAt':
+      return [{ createdAt: newestFirst }, { id: newestFirst }];
+    case 'name':
+      return [{ nameKey: d }, { id: d }];
+    case 'type':
+      return [{ type: { sortOrder: d } }, { nameKey: 'asc' }, { id: 'asc' }];
+    case 'grade':
+      return [{ grade: { sortOrder: d } }, { nameKey: 'asc' }, { id: 'asc' }];
+    case 'location':
+      return [
+        { countryCode: { sort: d, nulls: 'last' } },
+        { city: { sort: d, nulls: 'last' } },
+        { id: 'asc' },
+      ];
+    case 'owner':
+      return [{ owner: { name: d } }, { nameKey: 'asc' }, { id: 'asc' }];
+  }
+}
 
 /** Opaque to clients: base64url of [sort value, id]. */
 export const encodeCursor = (value: string, id: string) =>

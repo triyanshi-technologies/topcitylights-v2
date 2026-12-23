@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { Page } from '../common/api-response.js';
+import { pageNumber, skipRows } from '../common/paging.js';
 import { RequestContext } from '../common/request-context.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { GeoIpService, normalizeIp } from './geoip.service.js';
@@ -21,6 +22,7 @@ export const loginListQuerySchema = z.object({
     .string()
     .regex(/^\d{1,19}$/)
     .optional(),
+  page: pageNumber,
   limit: z.coerce.number().int().min(1).max(100).default(20),
 });
 
@@ -114,14 +116,19 @@ export class LoginHistoryService {
 
   /** Newest first, cursor = the last id of the previous page. */
   async list(userId: string, q: z.infer<typeof loginListQuerySchema>) {
-    const rows = await this.prisma.base.loginEvent.findMany({
-      where: { userId, ...(q.cursor ? { id: { lt: BigInt(q.cursor) } } : {}) },
-      orderBy: { id: 'desc' },
-      take: q.limit + 1,
-      select,
-    });
+    const where = { userId, ...(q.cursor ? { id: { lt: BigInt(q.cursor) } } : {}) };
+    const [rows, total] = await Promise.all([
+      this.prisma.base.loginEvent.findMany({
+        where,
+        orderBy: { id: 'desc' },
+        skip: skipRows(q),
+        take: q.limit + 1,
+        select,
+      }),
+      q.page ? this.prisma.base.loginEvent.count({ where }) : undefined,
+    ]);
     const items = rows.slice(0, q.limit).map((r) => view(r as Row));
-    return new Page(items, rows.length > q.limit ? items.at(-1)!.id : null);
+    return new Page(items, rows.length > q.limit ? items.at(-1)!.id : null, total);
   }
 
   /** The previous completed sign-in: the second-newest successful, non-pending row (the newest is this one). */

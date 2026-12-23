@@ -47,7 +47,10 @@ const envelope = (status: number, data: Schema | undefined): Schema => ({
       type: 'object',
       description:
         'Lists only: pass nextCursor back as ?cursor= for the next page; null on the last page.',
-      properties: { nextCursor: { type: 'string', nullable: true } },
+      properties: {
+        nextCursor: { type: 'string', nullable: true },
+        total: { type: 'integer', description: 'All matching rows. Only with ?page=.' },
+      },
     },
     requestId: { type: 'string' },
   },

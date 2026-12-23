@@ -31,11 +31,15 @@ export interface ApiError {
   requestId?: string;
 }
 
-/** A page of a cursor-paginated list: answered as `data: items, meta: { nextCursor }`. */
+/**
+ * A page of a list: answered as `data: items, meta: { nextCursor, total }`. Lists take either a cursor
+ * (cheap at any depth) or a page number; only a page number costs a count, so only it gets a `total`.
+ */
 export class Page<T> {
   constructor(
     readonly items: T[],
     readonly nextCursor: string | null,
+    readonly total?: number,
   ) {}
 }
 
@@ -57,7 +61,7 @@ export class ApiResponseInterceptor implements NestInterceptor {
       map((value): ApiSuccess<unknown> => {
         const requestId = RequestContext.get()?.requestId;
         if (value instanceof Page) {
-          return { success: true, statusCode: res.statusCode, data: value.items, meta: { nextCursor: value.nextCursor }, requestId };
+          return { success: true, statusCode: res.statusCode, data: value.items, meta: { nextCursor: value.nextCursor, total: value.total }, requestId };
         }
         return { success: true, statusCode: res.statusCode, data: value ?? null, requestId };
       }),

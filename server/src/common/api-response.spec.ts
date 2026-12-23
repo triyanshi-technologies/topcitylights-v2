@@ -51,6 +51,10 @@ describe('ApiResponseInterceptor', () => {
     });
   });
 
+  it('adds the total of a numbered page', async () => {
+    expect(await call(new Page([1, 2], null, 27), ctx(200))).toMatchObject({ meta: { nextCursor: null, total: 27 } });
+  });
+
   it('leaves @RawResponse() handlers alone', async () => {
     class C {
       @RawResponse()

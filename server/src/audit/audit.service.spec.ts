@@ -6,8 +6,9 @@ import { toAuditEvent } from './auth-events.listener.js';
 function service(user: { id: string } | null = null) {
   const create = vi.fn().mockResolvedValue({});
   const findMany = vi.fn();
-  const prisma = { base: { auditLog: { create, findMany } } } as any;
-  return { svc: new AuditService(prisma, { user } as any), create, findMany };
+  const count = vi.fn().mockResolvedValue(7);
+  const prisma = { base: { auditLog: { create, findMany, count } } } as any;
+  return { svc: new AuditService(prisma, { user } as any), create, findMany, count };
 }
 
 describe('AuditService.log', () => {
@@ -42,6 +43,15 @@ describe('AuditService.list', () => {
     const page = await svc.list({ limit: 2 });
     expect(page.items.map((i: { id: string }) => i.id)).toEqual(['3', '2']);
     expect(decodeCursor(page.nextCursor!)).toEqual({ createdAt: at, id: 2n });
+  });
+
+  it('skips and counts for a page number only', async () => {
+    const { svc, findMany, count } = service();
+    findMany.mockResolvedValue([]);
+    expect((await svc.list({ limit: 2, page: 3 })).total).toBe(7);
+    expect(findMany.mock.calls[0][0]).toMatchObject({ skip: 4, take: 3 });
+    await svc.list({ limit: 2 });
+    expect(count).toHaveBeenCalledTimes(1);
   });
 });
 

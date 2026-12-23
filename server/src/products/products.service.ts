@@ -2,12 +2,14 @@ import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../auth/auth-user.js';
 import { Page } from '../common/api-response.js';
 import { AppError, ErrorCode } from '../common/errors.js';
+import { skipRows } from '../common/paging.js';
 import { decodeCursor, encodeCursor, escapeLike } from '../customers/customer.schemas.js';
 import { DriveService } from '../drive/drive.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ACCEPTED_LABEL, toWebp, UnsupportedImage } from './product-image.js';
 import {
+  productOrder,
   productSelect,
   productView,
   type ProductCreate,
@@ -24,7 +26,7 @@ export class ProductsService {
     private readonly drive: DriveService,
   ) {}
 
-  /** Keyset on (name, id). Search is ILIKE on name and SKU, backed by trigram indexes (3+ characters). */
+  /** By name, by cursor on (name, id) or by page number. Search is ILIKE on name and SKU, backed by trigram indexes (3+ characters). */
   async list(q: ProductListQuery) {
     const where: Prisma.ProductWhereInput[] = [];
     if (q.q) {
@@ -34,22 +36,27 @@ export class ProductsService {
       });
     }
     if (q.active !== undefined) where.push({ isActive: q.active });
+    const byCursor = q.sort === 'name' && q.dir !== 'desc';
     if (q.cursor) {
-      const c = decodeCursor(q.cursor);
+      const c = byCursor && decodeCursor(q.cursor);
       if (!c) throw new AppError(400, ErrorCode.BAD_REQUEST, 'Invalid cursor');
       const [name, id] = c;
       // The inclusive bound first, so Postgres range-scans (name, id) instead of filtering earlier pages.
       where.push({ name: { gte: name }, OR: [{ name: { gt: name } }, { id: { gt: id } }] });
     }
-    const rows = await this.prisma.base.product.findMany({
-      where: { AND: where },
-      orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      take: q.limit + 1,
-      select: productSelect,
-    });
+    const [rows, total] = await Promise.all([
+      this.prisma.base.product.findMany({
+        where: { AND: where },
+        orderBy: productOrder(q),
+        skip: skipRows(q),
+        take: q.limit + 1,
+        select: productSelect,
+      }),
+      q.page ? this.prisma.base.product.count({ where: { AND: where } }) : undefined,
+    ]);
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
-    return new Page(page.map(productView), rows.length > q.limit && last ? encodeCursor(last.name, last.id) : null);
+    return new Page(page.map(productView), byCursor && rows.length > q.limit && last ? encodeCursor(last.name, last.id) : null, total);
   }
 
   async get(id: string) {

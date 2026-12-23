@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { AuthenticationContext } from '@nestjs/authentication';
 import { isIP } from 'node:net';
 import { Page } from '../common/api-response.js';
+import { skipRows } from '../common/paging.js';
 import { RequestContext } from '../common/request-context.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -24,8 +25,12 @@ export interface AuditQuery {
   from?: Date;
   to?: Date;
   cursor?: string;
+  page?: number;
   limit: number;
 }
+
+/** A year of audit rows is too many to count or to skip through: page numbers reach this far, filters go further. */
+export const MAX_COUNTED = 10_000;
 
 /** Cursor = `<createdAt ISO>_<id>`, opaque to clients. */
 export const encodeCursor = (createdAt: Date, id: bigint) => Buffer.from(`${createdAt.toISOString()}_${id}`).toString('base64url');
@@ -65,25 +70,31 @@ export class AuditService {
 
   async list(q: AuditQuery) {
     const after = q.cursor ? decodeCursor(q.cursor) : null;
-    const rows = await this.prisma.base.auditLog.findMany({
-      where: {
-        actorId: q.actorId,
-        action: q.action,
-        entity: q.entity,
-        entityId: q.entityId,
-        createdAt: { gte: q.from, lte: q.to },
-        ...(after && {
-          OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }],
-        }),
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: q.limit + 1,
-    });
+    const where: Prisma.AuditLogWhereInput = {
+      actorId: q.actorId,
+      action: q.action,
+      entity: q.entity,
+      entityId: q.entityId,
+      createdAt: { gte: q.from, lte: q.to },
+      ...(after && {
+        OR: [{ createdAt: { lt: after.createdAt } }, { createdAt: after.createdAt, id: { lt: after.id } }],
+      }),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.base.auditLog.findMany({
+        where,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip: skipRows(q),
+        take: q.limit + 1,
+      }),
+      q.page ? this.prisma.base.auditLog.count({ where, take: MAX_COUNTED }) : undefined,
+    ]);
     const page = rows.slice(0, q.limit);
     const last = page.at(-1);
     return new Page(
       page.map((r) => ({ ...r, id: r.id.toString() })),
       rows.length > q.limit && last ? encodeCursor(last.createdAt, last.id) : null,
+      total,
     );
   }
 }
