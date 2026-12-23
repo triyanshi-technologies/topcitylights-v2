@@ -54,7 +54,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [ ] Owner filter and Transfer for users without `user.manage`: needs a server endpoint that lists users for pickers (`GET /users` is admin-only)
 
 ## Task 5: Customer detail
-- [x] Create `/customers/new` and edit `/customers/:id/edit`: every field in sections, dropdown lists, searchable country, owner on create (admins); Type starts at the first value ("Lead"); server field errors shown on the fields
+- [x] Create and edit in a dialog: every field in sections, dropdown lists, searchable country, owner on create (admins); Type starts at the first value ("Lead"); server field errors shown on the fields
 - [x] Page `/customers/:id`: overview, contacts (add, edit, one primary, remove; the oldest takes over as primary)
 - [x] Timeline: system events and field changes in words (dropdown names, not ids), notes (note, call, meeting, visit; backdating allowed), authors edit and delete their own notes
 - [x] Products linked to the customer: add several from a searchable picker with a note, edit the note, remove
@@ -85,7 +85,7 @@ API: the NestJS server in `../server` (proxied at `/api` in dev). Old app for re
 - [x] `/audit`: filter by action, record type, user and dates (in the URL); each entry reads as a sentence ("Admin changed Role \"Manager\""); opening it shows the changed fields with plain labels and names instead of ids; IP and ids under "Technical details"; numbered pages
 
 ## Task 11: Dashboard
-- [x] Cards: customers, new this month, my customers, active team members; recently active customers; recent changes (audit.view). Each shown only with its permission
+- [x] Last 30 days at a glance: need follow-up, follow-ups, new customers (with the change from the 30 days before), my customers; both trends; customers by type; who waits longest for a follow-up; recently active customers; recent changes (audit.view). New customer opens here. Each part shown only with its permission
 
 ## Task 12: Mail
 Covers the server's Phase 5 list on sample data (`src/lib/mail-sample.ts`); nothing is sent until that API exists.
@@ -98,7 +98,15 @@ Covers the server's Phase 5 list on sample data (`src/lib/mail-sample.ts`); noth
 - [ ] Connect to the mail API: replace the store in `src/lib/mail.ts`; attachments served through the API
 - [ ] Provider setup per mailbox (server decision on hold)
 
-## Task 13: Final polish
+## Task 13: Reports
+- [x] `/reports`: Overview, Customers, Team, Products over a period (presets or own dates) and for one owner, in the URL; compared with the equally long period before; within the user's data scope (`GET /reports/summary`)
+- [x] CSV of the whole report (customer.export); print or save as PDF
+- [ ] Mail figures (sent, received, reply time), once the mail API exists
+
+## Edit forms
+- [x] One dialog for every record (`components/form-dialog.tsx`): customer, product, contact, list value, user, role. Title and buttons stay in view; unsaved changes survive Escape and a click outside
+
+## Task 14: Final polish
 - [ ] Accessibility pass (keyboard, focus, labels, contrast)
 - [ ] Bundle splitting and performance check
 - [ ] Translation review: every screen in 中文
