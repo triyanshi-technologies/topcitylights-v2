@@ -16,9 +16,9 @@ export function AppLayout() {
   return (
     <SidebarProvider className="flex-col">
       <AppHeader />
-      <div className="flex flex-1 pt-(--header-height)">
+      <div className="flex flex-1 pt-(--header-height) print:pt-0">
         <AppSidebar />
-        <SidebarInset className="min-w-0 bg-canvas">
+        <SidebarInset className="min-w-0 bg-canvas print:bg-transparent">
           <div className="flex flex-1 flex-col p-4 sm:p-5">
             <Outlet />
           </div>
@@ -34,7 +34,7 @@ function AppHeader() {
   const collapsed = state === 'collapsed' && !isMobile
 
   return (
-    <header className="fixed inset-x-0 top-0 z-20 flex h-(--header-height) items-center gap-1 border-b border-sidebar-border bg-header px-2 text-header-foreground sm:px-3 md:pl-0">
+    <header className="print:hidden fixed inset-x-0 top-0 z-20 flex h-(--header-height) items-center gap-1 border-b border-sidebar-border bg-header px-2 text-header-foreground sm:px-3 md:pl-0">
       <Button variant="ghost" size="icon" className={cn(onHeader, 'md:hidden')} aria-label={t('common.toggleSidebar')} onClick={toggleSidebar}>
         <MenuIcon />
       </Button>

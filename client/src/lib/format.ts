@@ -32,6 +32,17 @@ export function formatRelative(value: string | Date) {
   return formatDate(value)
 }
 
+/** A `YYYY-MM-DD` day, week (from that day) or month, for a chart. `short` fits under an axis. */
+export function formatBucket(start: string, unit: 'day' | 'week' | 'month', short = false) {
+  const from = new Date(`${start}T00:00:00`)
+  if (unit === 'month') return from.toLocaleDateString(locale(), { year: short ? '2-digit' : 'numeric', month: 'short' })
+  const dayMonth = (d: Date) => d.toLocaleDateString(locale(), { month: 'short', day: 'numeric' })
+  // 12月23日 is too wide to sit next to its neighbours; 12/23 fits.
+  if (short) return locale() === 'zh-CN' ? `${from.getMonth() + 1}/${from.getDate()}` : dayMonth(from)
+  if (unit === 'day') return formatDate(from)
+  return `${dayMonth(from)} - ${dayMonth(new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6))}`
+}
+
 /** Country names in the UI language (the server's list holds English names only). */
 export function countryName(code: string | null | undefined) {
   if (!code) return ''

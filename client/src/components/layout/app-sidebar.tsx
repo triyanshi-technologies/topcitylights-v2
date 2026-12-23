@@ -1,5 +1,5 @@
 import type { ParseKeys } from 'i18next'
-import { LayoutDashboardIcon, ContactRoundIcon, FileClockIcon, MailIcon, PackageIcon, SettingsIcon, UsersRoundIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
+import { ChartColumnIcon, LayoutDashboardIcon, ContactRoundIcon, FileClockIcon, MailIcon, PackageIcon, SettingsIcon, UsersRoundIcon, PanelLeftCloseIcon, PanelLeftOpenIcon, type LucideIcon } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { NavLink, useMatch } from 'react-router'
 import {
@@ -31,6 +31,7 @@ const NAV: NavItem[] = [
   { to: '/customers', label: 'nav.customers', icon: ContactRoundIcon, tone: 'teal', permission: 'customer.read' },
   { to: '/mail', label: 'nav.mail', icon: MailIcon, tone: 'rose', permission: ['mail.send', 'mail.read_others'] },
   { to: '/products', label: 'nav.products', icon: PackageIcon, tone: 'amber' },
+  { to: '/reports', label: 'nav.reports', icon: ChartColumnIcon, tone: 'teal', permission: 'customer.read' },
   { to: '/team', label: 'nav.team', icon: UsersRoundIcon, tone: 'violet', permission: ['user.manage', 'role.manage'] },
   { to: '/audit', label: 'nav.audit', icon: FileClockIcon, tone: 'green', permission: 'audit.view' },
   { to: '/settings', label: 'nav.settings', icon: SettingsIcon, tone: 'blue', permission: 'settings.manage' },

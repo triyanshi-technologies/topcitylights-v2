@@ -195,3 +195,15 @@
     cursor: pointer;
   }
 }
+
+/* Printing a page, or saving it as PDF, leaves out the menu and the buttons. */
+@media print {
+  [data-slot='sidebar'],
+  [data-slot='tabs-list'] {
+    display: none !important;
+  }
+  [data-slot='card'],
+  tr {
+    break-inside: avoid;
+  }
+}

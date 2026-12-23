@@ -34,7 +34,7 @@ export function useAuditText() {
   const field = (column: string) => t(key('fields', column), { defaultValue: humanize(column) })
 
   function value(column: string, v: unknown): string {
-    if (v === null || v === undefined || v === '') return '—'
+    if (v === null || v === undefined || v === '') return '-'
     if (column === 'image_file_id') return t('audit.imageAdded')
     if (typeof v === 'boolean') return v ? t('audit.yes') : t('audit.no')
     if (column === 'country_code' && typeof v === 'string') return countryName(v)

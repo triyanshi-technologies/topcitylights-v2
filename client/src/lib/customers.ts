@@ -248,8 +248,13 @@ export async function downloadExport(query: CustomerQuery) {
     throw new ApiError(res.status, json?.errorCode ?? 'UNKNOWN', json?.message ?? res.statusText)
   }
   const name = /filename="?([^";]+)"?/.exec(res.headers.get('content-disposition') ?? '')?.[1] ?? 'customers.csv'
+  saveFile(await res.blob(), name)
+}
+
+/** Hands a file to the browser's downloads. */
+export function saveFile(blob: Blob, name: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(await res.blob())
+  a.href = URL.createObjectURL(blob)
   a.download = name
   a.click()
   URL.revokeObjectURL(a.href)

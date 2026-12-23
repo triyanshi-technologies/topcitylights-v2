@@ -8,7 +8,7 @@ import { z } from 'zod'
 
 export const emailField = z.string().trim().min(1, 'validation.emailRequired').pipe(z.email('validation.email'))
 
-/** Same rules as the server's newPassword: 8–128 characters. */
+/** Same rules as the server's newPassword: 8-128 characters. */
 export const newPasswordSchema = z
   .object({
     password: z.string().min(8, 'validation.passwordMin').max(128, 'validation.passwordMax'),
