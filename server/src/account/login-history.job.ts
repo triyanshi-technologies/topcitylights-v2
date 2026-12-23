@@ -1,13 +1,20 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PrismaService } from '../prisma/prisma.service.js';
 
-/** Daily: 12-month retention, stuck PENDING locations, stale IP cache. */
+/**
+ * Daily: 12-month retention, stuck PENDING locations, stale IP cache.
+ * Also at start: on Vercel an idle instance is not awake at 03:00, so the cron alone may never run.
+ */
 @Injectable()
-export class LoginHistoryJob {
+export class LoginHistoryJob implements OnApplicationBootstrap {
   private readonly logger = new Logger(LoginHistoryJob.name);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  onApplicationBootstrap() {
+    void this.run();
+  }
 
   @Cron('0 3 * * *')
   async run() {

@@ -46,6 +46,25 @@ The web app calls the API through `/api`, which Vite proxies to `http://localhos
 
 `npm run seed:demo` is for development. It fills a CRM that has no customers and no products yet, and does nothing otherwise. The products are the real catalog of topcitylights.com; the customers are fictional (`server/src/seed-demo-data.ts`). Set `SEED_DEMO_PASSWORD` to sign in as the sales team, for example `li.wei@topcitylights.com`; without it they have no password. The audit log keeps the rows it writes, even if the customers are deleted later.
 
+## Deploy to Vercel
+
+Two Vercel projects from this one repository. Leave the framework, build and output settings alone: [`server/vercel.json`](server/vercel.json) and [`client/vercel.ts`](client/vercel.ts) set them.
+
+| Project | Root Directory | Environment variables |
+|---|---|---|
+| API | `server` | `DATABASE_URL` (Supabase pooler, port 6543), `APP_URL`, `WEB_ORIGIN`, `ENCRYPTION_KEY`, `RESEND_API_KEY`, `MAIL_FROM`, and `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` if used |
+| Web app | `client` | `API_URL`: the API's address, e.g. `https://my-api.vercel.app` |
+
+The browser only talks to the web app, which proxies `/api` to the API, so sign-in cookies stay on one domain. For a web app at `https://my-crm.vercel.app`:
+
+- `WEB_ORIGIN=https://my-crm.vercel.app`, without a slash at the end
+- `APP_URL=https://my-crm.vercel.app/api`: the web app's address, not the API's. Register the two Google redirect URIs with it.
+- Don't set `VITE_API_URL`.
+
+Migrations are not part of the build: run `npm run db:migrate` against the production database before deploying a version that has new ones.
+
+Vercel Functions accept requests up to 4.5 MB, so larger product images and CSV imports fail there, although the app allows 20 MB and 10 MB.
+
 ## Tests and checks
 
 | | Server (`server/`) | Client (`client/`) |
