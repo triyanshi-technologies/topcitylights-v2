@@ -4,7 +4,6 @@ import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/u
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Spinner } from '@/components/ui/spinner'
 import { errorMessage } from '@/lib/api'
 
 /** A first load that failed: shown in place of the content, with a retry. */
@@ -59,28 +58,6 @@ export function RowsSkeleton({ rows = 5 }: { rows?: number }) {
       {Array.from({ length: rows }, (_, i) => (
         <Skeleton key={i} className="h-10 w-full" />
       ))}
-    </div>
-  )
-}
-
-/** "Load more" under a cursor-paged list. */
-export function LoadMore({
-  hasNextPage,
-  isFetchingNextPage,
-  fetchNextPage,
-}: {
-  hasNextPage: boolean
-  isFetchingNextPage: boolean
-  fetchNextPage: () => unknown
-}) {
-  const { t } = useTranslation()
-  if (!hasNextPage) return null
-  return (
-    <div className="flex justify-center py-3">
-      <Button variant="outline" disabled={isFetchingNextPage} onClick={() => void fetchNextPage()}>
-        {isFetchingNextPage && <Spinner data-icon="inline-start" />}
-        {t('common.loadMore')}
-      </Button>
     </div>
   )
 }

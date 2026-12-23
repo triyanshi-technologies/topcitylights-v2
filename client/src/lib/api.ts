@@ -19,7 +19,8 @@ export class ApiError extends Error {
 
 export interface Page<T> {
   items: T[]
-  nextCursor: string | null
+  /** All matching rows, for page numbers. */
+  total?: number
 }
 
 // Same-origin /api in dev (Vite proxy). Set VITE_API_URL when the API lives on another origin.
@@ -51,14 +52,14 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
       json?.requestId ?? res.headers.get('x-request-id') ?? undefined,
     )
   }
-  return json as { data: T; meta?: { nextCursor?: string | null } }
+  return json as { data: T; meta?: { total?: number } }
 }
 
 export const api = {
   get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal).then((r) => r.data),
-  /** Cursor-paged lists: `data` is the page, `meta.nextCursor` the next one. */
+  /** Lists: `data` is the page, `meta.total` counts every row (only sent for ?page=). */
   page: <T>(path: string, signal?: AbortSignal): Promise<Page<T>> =>
-    request<T[]>('GET', path, undefined, signal).then((r) => ({ items: r.data, nextCursor: r.meta?.nextCursor ?? null })),
+    request<T[]>('GET', path, undefined, signal).then((r) => ({ items: r.data, total: r.meta?.total })),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {}).then((r) => r.data),
   put: <T>(path: string, body?: unknown) => request<T>('PUT', path, body ?? {}).then((r) => r.data),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, body ?? {}).then((r) => r.data),

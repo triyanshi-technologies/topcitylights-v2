@@ -42,7 +42,14 @@ export function countryName(code: string | null | undefined) {
   }
 }
 
-/** `<input type="date">` value → ISO instant at the start (or end) of that local day. */
+/** A date's local day as `YYYY-MM-DD`. */
+export const dayOf = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** A date as local `YYYY-MM-DDTHH:mm`; two of them compare as text. */
+export const minuteOf = (d: Date) => `${dayOf(d)}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+
+/** `YYYY-MM-DD` → ISO instant at the start (or end) of that local day. */
 export function dayToIso(day: string, end = false) {
   const d = new Date(`${day}T${end ? '23:59:59.999' : '00:00:00'}`)
   return d.toISOString()

@@ -169,12 +169,6 @@ export function dayGroup(date: string, now = new Date()): DayGroup {
   return d >= startOf(7) ? 'week' : 'older'
 }
 
-/** Page buttons with gaps: 1 … 4 5 6 … 12. */
-export function pageNumbers(page: number, pages: number): (number | 'gap')[] {
-  const shown = Array.from({ length: pages }, (_, i) => i + 1).filter((n) => pages <= 7 || n === 1 || n === pages || Math.abs(n - page) <= 1)
-  return shown.flatMap((n, i) => (i > 0 && n - shown[i - 1] > 1 ? ['gap' as const, n] : [n]))
-}
-
 export const formatAddress = (a: Address) => (a.name ? `${a.name} <${a.email}>` : a.email)
 
 /** "Ann <ann@x.com>, bob@x.com" → addresses. The emails are not checked here. */

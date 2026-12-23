@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { SortDir } from '@/components/column-header'
 import { api, API_BASE, ApiError } from '@/lib/api'
 import type { Permission } from '@/lib/auth'
 import { dayToIso, qs } from '@/lib/format'
 
 /** Shapes from server/src/customers. Every customer has an owner; delete is permanent. */
-export type CustomerSort = 'newest' | 'name' | 'lastActivity'
+export type CustomerSort = 'newest' | 'name' | 'lastActivity' | 'type' | 'grade' | 'location' | 'owner' | 'createdAt'
 
 export interface Named {
   id: string
@@ -114,14 +115,18 @@ export interface CustomerProduct {
 
 export const productImage = (p: Pick<Product, 'imageUrl'>) => (p.imageUrl ? API_BASE + p.imageUrl : null)
 
-export const SORTS: CustomerSort[] = ['newest', 'name', 'lastActivity']
+/** Offered in the sort list; the table's column titles offer them all. */
+export const SORTS = ['newest', 'name', 'lastActivity'] as const satisfies CustomerSort[]
+const ALL_SORTS: CustomerSort[] = [...SORTS, 'type', 'grade', 'location', 'owner', 'createdAt']
 
-/** The filters that live in the URL. Dates are `YYYY-MM-DD` (what `<input type="date">` gives). */
+/** The filters that live in the URL. Dates are `YYYY-MM-DD`. */
 export const FILTER_KEYS = ['typeId', 'sourceId', 'gradeId', 'businessTypeId', 'countryCode', 'ownerId', 'createdFrom', 'createdTo'] as const
 export type FilterKey = (typeof FILTER_KEYS)[number]
 
 export interface CustomerQuery {
   sort: CustomerSort
+  /** Only when it was chosen: each sort has a usual direction. */
+  dir: SortDir | undefined
   /** Sent only from 3 characters: the server's trigram search needs 3. */
   q: string
   filters: Partial<Record<FilterKey, string>>
@@ -130,17 +135,18 @@ export interface CustomerQuery {
 export const MIN_SEARCH = 3
 
 export function readQuery(params: URLSearchParams): CustomerQuery {
-  const sort = SORTS.find((s) => s === params.get('sort')) ?? 'newest'
+  const sort = ALL_SORTS.find((s) => s === params.get('sort')) ?? 'newest'
+  const dir = params.get('dir')
   const filters: CustomerQuery['filters'] = {}
   for (const k of FILTER_KEYS) {
     const v = params.get(k)
     if (v) filters[k] = v
   }
-  return { sort, q: params.get('q') ?? '', filters }
+  return { sort, dir: dir === 'asc' || dir === 'desc' ? dir : undefined, q: params.get('q') ?? '', filters }
 }
 
 /** The API's query string for the list, count and export. */
-export function filterQs(query: CustomerQuery, extra: Record<string, string | number> = {}) {
+export function filterQs(query: CustomerQuery, extra: Record<string, string | number | undefined> = {}) {
   const { createdFrom, createdTo, ...rest } = query.filters
   return qs({
     q: query.q.trim().length >= MIN_SEARCH ? query.q.trim() : undefined,

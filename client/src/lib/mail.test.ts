@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountsOf, dayGroup, inMailboxes, messagesWith, pageNumbers, parseAddresses, readMailQuery, replyFields, selectMessages, type Message } from './mail'
+import { accountsOf, dayGroup, inMailboxes, messagesWith, parseAddresses, readMailQuery, replyFields, selectMessages, type Message } from './mail'
 import { SAMPLE_ACCOUNTS } from './mail-sample'
 
 const mine = new Set(['sales@topcity.example'])
@@ -52,12 +52,6 @@ it('groups by local day', () => {
   const now = new Date(2026, 0, 10, 9)
   const group = (d: number, h: number) => dayGroup(new Date(2026, 0, d, h).toISOString(), now)
   expect([group(10, 12), group(10, 0), group(9, 23), group(3, 0), group(2, 23)]).toEqual(['scheduled', 'today', 'yesterday', 'week', 'older'])
-})
-
-it('pageNumbers leaves gaps', () => {
-  expect(pageNumbers(1, 3)).toEqual([1, 2, 3])
-  expect(pageNumbers(5, 12)).toEqual([1, 'gap', 4, 5, 6, 'gap', 12])
-  expect(pageNumbers(1, 0)).toEqual([])
 })
 
 it('parses names and bare addresses', () => {

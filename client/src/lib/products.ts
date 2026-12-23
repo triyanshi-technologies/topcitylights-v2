@@ -11,6 +11,10 @@ export interface ProductDetail extends Product {
   updatedAt: string
 }
 
+export const PRODUCT_STATUSES = ['active', 'inactive', 'all'] as const
+export const PRODUCT_SORTS = ['name', 'sku', 'updatedAt'] as const
+export type ProductSort = (typeof PRODUCT_SORTS)[number]
+
 export const PRODUCTS_KEY = ['products'] as const
 export const productKey = (id: string) => [...PRODUCTS_KEY, 'detail', id] as const
 
