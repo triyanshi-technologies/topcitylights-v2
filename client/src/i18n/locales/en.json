@@ -53,7 +53,7 @@
   },
   "dashboard": {
     "title": "Dashboard",
-    "welcomeDescription": "Welcome back, {{name}}. Here are the last 30 days",
+    "welcomeDescription": "Welcome back, {{name}}. Here are the last 30 days, compared with the 30 days before",
     "myCustomers": "My customers",
     "recentCustomersTitle": "Recently active customers",
     "recentCustomersDescription": "The latest follow-ups and changes",
@@ -87,7 +87,7 @@
     "downloadCsv": "Download CSV",
     "print": "Print or save as PDF",
     "compared": "{{period}}, compared with {{previous}}",
-    "versus": "vs {{value}} before",
+    "versus": "vs {{value}}",
     "nothing": "Nothing to show",
     "asTable": "Show as table",
     "customers": "Customers",
@@ -98,7 +98,7 @@
     "quiet": "Need follow-up",
     "quietNote": "No activity for {{days}} days",
     "byKind": "Follow-ups by kind",
-    "previous": "Before",
+    "previous": "Compared",
     "perDay": "Per day",
     "perWeek": "Per week",
     "perMonth": "Per month",
@@ -122,7 +122,14 @@
     "quietTitle": "Waiting longest for a follow-up",
     "quietDescription": "No follow-up or change for {{days}} days",
     "quietEmpty": "Every customer had activity in the last {{days}} days",
-    "viewAll": "View all"
+    "viewAll": "View all",
+    "compareWith": "Compare with",
+    "compare": {
+      "previous": "Previous period",
+      "lastYear": "Same period last year",
+      "custom": "Custom dates"
+    },
+    "lengths": "{{days}} days against {{previousDays}} days"
   },
   "notFound": {
     "code": "404",

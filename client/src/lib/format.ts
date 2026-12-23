@@ -43,6 +43,9 @@ export function formatBucket(start: string, unit: 'day' | 'week' | 'month', shor
   return `${dayMonth(from)} - ${dayMonth(new Date(from.getFullYear(), from.getMonth(), from.getDate() + 6))}`
 }
 
+/** Two `YYYY-MM-DD` days as one period. */
+export const formatRange = (from: string, to: string) => `${formatDate(`${from}T00:00`)} - ${formatDate(`${to}T00:00`)}`
+
 /** Country names in the UI language (the server's list holds English names only). */
 export function countryName(code: string | null | undefined) {
   if (!code) return ''

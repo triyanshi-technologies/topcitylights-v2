@@ -28,8 +28,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useCan } from '@/lib/auth'
 import { NOTE_KINDS, saveFile, useActiveUsers } from '@/lib/customers'
-import { countryName, dayOf, formatBucket, formatDate, qs } from '@/lib/format'
-import { PRESETS, presetRange, quietLink, toCsv, useReport, type Cell, type Range, type Report } from '@/lib/reports'
+import { countryName, dayOf, formatBucket, formatRange, qs } from '@/lib/format'
+import { daysIn, PRESETS, presetRange, quietLink, toCsv, useReport, yearBefore, type Bucket, type Cell, type Range, type Report } from '@/lib/reports'
 import { cn } from '@/lib/utils'
 
 const TABS = ['overview', 'customers', 'team', 'products'] as const
@@ -37,9 +37,9 @@ const ICONS = { overview: ChartColumnIcon, customers: ContactRoundIcon, team: Us
 const DIMENSIONS: Dimension[] = ['type', 'grade', 'source', 'businessType', 'country']
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
-const rangeText = (from: string, to: string) => `${formatDate(`${from}T00:00`)} - ${formatDate(`${to}T00:00`)}`
+const COMPARE = ['previous', 'lastYear', 'custom'] as const
 
-/** `/reports/:tab`. Period and person live in the URL, so a report can be bookmarked and sent to a colleague. */
+/** `/reports/:tab`. Periods and person live in the URL, so a report can be bookmarked and sent to a colleague. */
 export default function ReportsPage() {
   const { t } = useTranslation()
   const can = useCan()
@@ -48,34 +48,43 @@ export default function ReportsPage() {
   const [params, setParams] = useSearchParams()
   const current = TABS.find((x) => x === tab) ?? 'overview'
 
-  const [from, to] = [params.get('from') ?? '', params.get('to') ?? '']
-  const custom = DAY.test(from) && DAY.test(to)
+  const datesOf = (from: string | null, to: string | null) => (from && to && DAY.test(from) && DAY.test(to) ? { from, to } : undefined)
+  const custom = datesOf(params.get('from'), params.get('to'))
   const preset = PRESETS.find((p) => p === params.get('period')) ?? 'last30'
-  const range = custom ? { from, to } : presetRange(preset)
+  const range = custom ?? presetRange(preset)
+  const compareCustom = datesOf(params.get('compareFrom'), params.get('compareTo'))
+  const compareWith = compareCustom ? 'custom' : (COMPARE.find((c) => c === params.get('compare') && c !== 'custom') ?? 'previous')
+  // The previous period is left to the server.
+  const compare = compareCustom ?? (compareWith === 'lastYear' ? yearBefore(range) : undefined)
   const ownerId = params.get('ownerId') ?? undefined
   const pickOwner = can('user.manage')
 
   const allowed = can('customer.read')
-  const report = useReport(range, { ownerId, enabled: allowed })
+  const report = useReport(range, { compare, ownerId, enabled: allowed })
   const users = useActiveUsers(pickOwner)
 
   if (!allowed) return <ListEmpty icon={LockIcon} title={t('customers.noAccessTitle')} description={t('customers.noAccessDescription')} />
 
   const update = (next: Record<string, string | undefined>) =>
-    setParams(qs({ period: params.get('period'), from: params.get('from'), to: params.get('to'), ownerId, ...next }), { replace: true })
-  // Picking a start after the end (or the reverse) moves the other one along.
-  const setRange = (r: Partial<Range>) => {
-    const next = { ...range, ...r }
-    if (next.from > next.to) Object.assign(next, r.from ? { to: next.from } : { from: next.to })
-    update({ period: undefined, ...next })
-  }
+    setParams(qs({ ...Object.fromEntries(params), ...next }), { replace: true })
+  // Clearing a date goes back to the preset, or to the previous period.
+  const setRange = (r?: Range) => update({ period: undefined, from: r?.from, to: r?.to })
+  const setCompare = (r?: Range) => update({ compare: undefined, compareFrom: r?.from, compareTo: r?.to })
 
   const r = report.data
+  const p = r?.period
+  const [days, previousDays] = p ? [daysIn(p), daysIn({ from: p.previousFrom, to: p.previousTo })] : [0, 0]
   return (
     <div className="flex w-full flex-col">
       <PageHeader
         title={t('reports.title')}
-        description={r ? t('reports.compared', { period: rangeText(r.period.from, r.period.to), previous: rangeText(r.period.previousFrom, r.period.previousTo) }) : t('reports.description')}
+        description={
+          p
+            ? t('reports.compared', { period: formatRange(p.from, p.to), previous: formatRange(p.previousFrom, p.previousTo) }) +
+              // Totals of a longer period are naturally higher.
+              (days === previousDays ? '' : ` (${t('reports.lengths', { days, previousDays })})`)
+            : t('reports.description')
+        }
         actions={
           <div className="flex flex-wrap gap-2 print:hidden">
             <Button variant="outline" disabled={!r} onClick={() => window.print()}>
@@ -109,18 +118,32 @@ export default function ReportsPage() {
             </SelectContent>
           </Select>
         </Field>
-        {custom && (
-          <>
-            <Field className="w-full sm:w-44">
-              <FieldLabel htmlFor="report-from">{t('reports.from')}</FieldLabel>
-              <DatePicker id="report-from" value={range.from} max={dayOf(new Date())} onChange={(v) => (v ? setRange({ from: v }) : update({ from: undefined, to: undefined }))} />
-            </Field>
-            <Field className="w-full sm:w-44">
-              <FieldLabel htmlFor="report-to">{t('reports.to')}</FieldLabel>
-              <DatePicker id="report-to" value={range.to} max={dayOf(new Date())} onChange={(v) => (v ? setRange({ to: v }) : update({ from: undefined, to: undefined }))} />
-            </Field>
-          </>
-        )}
+        {custom && <RangeFields id="report" value={custom} onChange={setRange} />}
+        <Field className="w-full sm:w-52">
+          <FieldLabel htmlFor="report-compare">{t('reports.compareWith')}</FieldLabel>
+          <Select
+            value={compareWith}
+            onValueChange={(v) =>
+              v === 'custom'
+                ? setCompare(p ? { from: p.previousFrom, to: p.previousTo } : yearBefore(range))
+                : update({ compare: v === 'previous' ? undefined : v, compareFrom: undefined, compareTo: undefined })
+            }
+          >
+            <SelectTrigger id="report-compare" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {COMPARE.map((c) => (
+                  <SelectItem key={c} value={c}>
+                    {t(`reports.compare.${c}`)}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </Field>
+        {compareCustom && <RangeFields id="report-compare" value={compareCustom} onChange={setCompare} />}
         {pickOwner && (
           <Field className="w-full sm:w-52">
             <FieldLabel htmlFor="report-owner">{t('customers.fields.owner')}</FieldLabel>
@@ -164,7 +187,7 @@ export default function ReportsPage() {
               {x === 'customers' && (
                 <div className="grid items-start gap-4 lg:grid-cols-2">
                   {DIMENSIONS.map((by) => (
-                    <BreakdownCard key={by} report={r} by={by} ownerId={ownerId} />
+                    <BreakdownCard key={by} report={r} by={by} ownerId={ownerId} compare />
                   ))}
                   <QuietCard report={r} ownerId={ownerId} />
                 </div>
@@ -176,6 +199,24 @@ export default function ReportsPage() {
         )}
       </Tabs>
     </div>
+  )
+}
+
+/** A start and an end day. Picking a start after the end (or the reverse) moves the other one along. */
+function RangeFields({ id, value, onChange }: { id: string; value: Range; onChange: (r?: Range) => void }) {
+  const { t } = useTranslation()
+  const today = dayOf(new Date())
+  return (
+    <>
+      <Field className="w-full sm:w-40">
+        <FieldLabel htmlFor={`${id}-from`}>{t('reports.from')}</FieldLabel>
+        <DatePicker id={`${id}-from`} value={value.from} max={today} onChange={(v) => onChange(v ? { from: v, to: v > value.to ? v : value.to } : undefined)} />
+      </Field>
+      <Field className="w-full sm:w-40">
+        <FieldLabel htmlFor={`${id}-to`}>{t('reports.to')}</FieldLabel>
+        <DatePicker id={`${id}-to`} value={value.to} max={today} onChange={(v) => onChange(v ? { from: v < value.from ? v : value.from, to: v } : undefined)} />
+      </Field>
+    </>
   )
 }
 
@@ -192,11 +233,11 @@ function Overview({ report: r, ownerId }: { report: Report; ownerId?: string }) 
         <StatTile label={t('reports.quiet')} value={totals.quiet} note={t('reports.quietNote', { days: r.period.quietDays })} icon={AlarmClockIcon} tone="amber" to={quietLink(ownerId)} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <TrendCard report={r} measure="added" />
-        <TrendCard report={r} measure="followUps" />
+        <TrendCard report={r} measure="added" compare />
+        <TrendCard report={r} measure="followUps" compare />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-2">
-        <BreakdownCard report={r} by="type" ownerId={ownerId} className="print:hidden" />
+        <BreakdownCard report={r} by="type" ownerId={ownerId} compare className="print:hidden" />
         <Card>
           <CardHeader>
             <CardTitle>{t('reports.byKind')}</CardTitle>
@@ -204,7 +245,7 @@ function Overview({ report: r, ownerId }: { report: Report; ownerId?: string }) 
           <CardContent>
             <BarTable
               columns={[t('customers.fields.type'), t('reports.followUps'), t('reports.previous')]}
-              rows={r.kinds.map((k) => ({ key: k.kind, label: t(`customers.timeline.kinds.${k.kind}`), value: k.current, extra: k.previous }))}
+              rows={r.kinds.map((k) => ({ key: k.kind, label: t(`customers.timeline.kinds.${k.kind}`), value: k.current, extras: [k.previous] }))}
             />
           </CardContent>
         </Card>
@@ -230,8 +271,8 @@ function TeamTable({ report: r }: { report: Report }) {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('reports.member')}</TableHead>
-                  {teamHeads(t).map((h) => (
-                    <TableHead key={h} className="text-right">
+                  {teamHeads(t).map((h, i) => (
+                    <TableHead key={i} className="text-right">
                       {h}
                     </TableHead>
                   ))}
@@ -260,12 +301,22 @@ function TeamTable({ report: r }: { report: Report }) {
 /** The team table's number columns, on screen and in the download. */
 const teamHeads = (t: TFunction) => [
   t('reports.followUps'),
+  t('reports.previous'),
   ...NOTE_KINDS.map((k) => t(`customers.timeline.kinds.${k}`)),
   t('nav.customers'),
   t('reports.new'),
+  t('reports.previous'),
   t('reports.quiet'),
 ]
-const teamCells = (m: Report['team'][number]) => [m.followUps, ...NOTE_KINDS.map((k) => m.kinds[k] ?? 0), m.customers, m.added, m.quiet]
+const teamCells = (m: Report['team'][number]) => [
+  m.followUps,
+  m.followUpsBefore,
+  ...NOTE_KINDS.map((k) => m.kinds[k] ?? 0),
+  m.customers,
+  m.added,
+  m.addedBefore,
+  m.quiet,
+]
 
 function ProductsCard({ report: r }: { report: Report }) {
   const { t } = useTranslation()
@@ -277,8 +328,8 @@ function ProductsCard({ report: r }: { report: Report }) {
       </CardHeader>
       <CardContent>
         <BarTable
-          columns={[t('reports.product'), t('nav.customers'), t('reports.new')]}
-          rows={r.products.map((p) => ({ key: p.id, label: p.name, to: `/products/${p.id}`, value: p.customers, extra: p.added }))}
+          columns={[t('reports.product'), t('nav.customers'), t('reports.new'), t('reports.previous')]}
+          rows={r.products.map((p) => ({ key: p.id, label: p.name, to: `/products/${p.id}`, value: p.customers, extras: [p.added, p.addedBefore] }))}
         />
       </CardContent>
     </Card>
@@ -291,10 +342,9 @@ function DownloadButton({ report: r }: { report?: Report }) {
   const download = () => {
     if (!r) return
     const change = (label: string, c: { current: number; previous: number }): Cell[] => [label, c.current, c.previous]
+    const bucket = (b: Bucket): Cell[] => [formatBucket(b.start, r.period.unit), b.added, b.followUps]
     const rows: Cell[][] = [
-      [t('reports.title'), rangeText(r.period.from, r.period.to)],
-      [],
-      ['', rangeText(r.period.from, r.period.to), rangeText(r.period.previousFrom, r.period.previousTo)],
+      [t('reports.title'), formatRange(r.period.from, r.period.to), formatRange(r.period.previousFrom, r.period.previousTo)],
       [t('reports.customers'), r.totals.customers],
       change(t('reports.added'), r.totals.added),
       change(t('reports.followUps'), r.totals.followUps),
@@ -303,18 +353,21 @@ function DownloadButton({ report: r }: { report?: Report }) {
       [`${t('reports.quiet')} (${t('reports.quietNote', { days: r.period.quietDays })})`, r.totals.quiet],
       [],
       [t('reports.period'), t('reports.added'), t('reports.followUps')],
-      ...r.trend.map((p) => [formatBucket(p.start, r.period.unit), p.added, p.followUps]),
+      ...r.trend.map(bucket),
+      [],
+      [t('reports.compareWith'), t('reports.added'), t('reports.followUps')],
+      ...r.previousTrend.map(bucket),
       ...DIMENSIONS.flatMap((by) => [
         [],
-        [t(`customers.fields.${by}`), t('nav.customers'), t('reports.new')],
-        ...r.breakdown[by].map((s) => [!s.id ? t('reports.notSet') : by === 'country' ? countryName(s.id) : (s.name ?? t('reports.unknown')), s.total, s.added]),
+        [t(`customers.fields.${by}`), t('nav.customers'), t('reports.new'), t('reports.previous')],
+        ...r.breakdown[by].map((s) => [!s.id ? t('reports.notSet') : by === 'country' ? countryName(s.id) : (s.name ?? t('reports.unknown')), s.total, s.added, s.addedBefore]),
       ]),
       [],
       [t('reports.member'), ...teamHeads(t)],
       ...r.team.map((m) => [m.name ?? t('reports.unknown'), ...teamCells(m)]),
       [],
-      [t('reports.product'), t('products.fields.sku'), t('nav.customers'), t('reports.new')],
-      ...r.products.map((p) => [p.name, p.sku, p.customers, p.added]),
+      [t('reports.product'), t('products.fields.sku'), t('nav.customers'), t('reports.new'), t('reports.previous')],
+      ...r.products.map((p) => [p.name, p.sku, p.customers, p.added, p.addedBefore]),
       [],
       [t('reports.quietTitle'), t('customers.fields.code'), t('customers.fields.owner'), t('customers.fields.lastActivity')],
       ...r.quiet.map((c) => [c.name, c.code, c.owner.name, dayOf(new Date(c.lastActivityAt))]),

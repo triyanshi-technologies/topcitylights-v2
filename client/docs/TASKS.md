@@ -99,7 +99,7 @@ Covers the server's Phase 5 list on sample data (`src/lib/mail-sample.ts`); noth
 - [ ] Provider setup per mailbox (server decision on hold)
 
 ## Task 13: Reports
-- [x] `/reports`: Overview, Customers, Team, Products over a period (presets or own dates) and for one owner, in the URL; compared with the equally long period before; within the user's data scope (`GET /reports/summary`)
+- [x] `/reports`: Overview, Customers, Team, Products over a period (presets or own dates) and for one owner, in the URL; compared with the period before, the same period last year or any dates of your own (tiles, charts, tables, CSV); within the user's data scope (`GET /reports/summary`)
 - [x] CSV of the whole report (customer.export); print or save as PDF
 - [ ] Mail figures (sent, received, reply time), once the mail API exists
 

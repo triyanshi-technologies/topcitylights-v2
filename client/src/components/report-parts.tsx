@@ -5,16 +5,18 @@ import { BarTable, ColumnChart, type Bar } from '@/components/charts'
 import { ListEmpty } from '@/components/list-states'
 import { Button } from '@/components/ui/button'
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { countryName, formatBucket, formatRelative, qs } from '@/lib/format'
-import { quietLink, type Report, type Slice } from '@/lib/reports'
+import { countryName, formatBucket, formatRange, formatRelative, qs } from '@/lib/format'
+import { quietLink, type Bucket, type Report, type Slice } from '@/lib/reports'
 
 /** The parts that the reports page and the dashboard share. */
 
 const PER = { day: 'reports.perDay', week: 'reports.perWeek', month: 'reports.perMonth' } as const
 
-export function TrendCard({ report, measure }: { report: Report; measure: 'added' | 'followUps' }) {
+export function TrendCard({ report, measure, compare }: { report: Report; measure: 'added' | 'followUps'; compare?: boolean }) {
   const { t } = useTranslation()
-  const { unit } = report.period
+  const { unit, from, to, previousFrom, previousTo } = report.period
+  const points = (buckets: Bucket[]) =>
+    buckets.map((p) => ({ label: formatBucket(p.start, unit, true), title: formatBucket(p.start, unit), value: p[measure] }))
   const name = t(`reports.${measure}`)
   return (
     <Card>
@@ -25,7 +27,8 @@ export function TrendCard({ report, measure }: { report: Report; measure: 'added
       <CardContent>
         <ColumnChart
           name={name}
-          points={report.trend.map((p) => ({ label: formatBucket(p.start, unit, true), title: formatBucket(p.start, unit), value: p[measure] }))}
+          points={points(report.trend)}
+          compare={compare ? { name: formatRange(from, to), previous: formatRange(previousFrom, previousTo), points: points(report.previousTrend) } : undefined}
         />
       </CardContent>
     </Card>
@@ -38,28 +41,28 @@ export type Dimension = keyof typeof FILTER
 
 const MAX_BARS = 10
 
-export function BreakdownCard({ report, by, ownerId, className }: { report: Report; by: Dimension; ownerId?: string; className?: string }) {
+export function BreakdownCard({ report, by, ownerId, compare, className }: { report: Report; by: Dimension; ownerId?: string; compare?: boolean; className?: string }) {
   const { t } = useTranslation()
   const slices = report.breakdown[by]
   // A long tail goes in one row; every value is in the download.
   const cut = slices.length > MAX_BARS ? MAX_BARS - 1 : slices.length
-  const sum = (key: 'total' | 'added') => slices.slice(cut).reduce((n, s) => n + s[key], 0)
+  const sum = (key: 'total' | 'added' | 'addedBefore') => slices.slice(cut).reduce((n, s) => n + s[key], 0)
   const label = (s: Slice) => (!s.id ? t('reports.notSet') : by === 'country' ? countryName(s.id) : (s.name ?? t('reports.unknown')))
   const rows: Bar[] = slices.slice(0, cut).map((s) => ({
     key: s.id ?? '',
     label: label(s),
     to: s.id ? `/customers${qs({ [FILTER[by]]: s.id, ownerId })}` : undefined,
     value: s.total,
-    extra: s.added,
+    extras: [s.added, s.addedBefore],
   }))
-  if (cut < slices.length) rows.push({ key: 'other', label: t('reports.other'), value: sum('total'), extra: sum('added') })
+  if (cut < slices.length) rows.push({ key: 'other', label: t('reports.other'), value: sum('total'), extras: [sum('added'), sum('addedBefore')] })
   return (
     <Card className={className}>
       <CardHeader>
         <CardTitle>{t(`reports.by.${by}`)}</CardTitle>
       </CardHeader>
       <CardContent>
-        <BarTable columns={[t(`customers.fields.${by}`), t('nav.customers'), t('reports.new')]} rows={rows} />
+        <BarTable columns={[t(`customers.fields.${by}`), t('nav.customers'), t('reports.new'), ...(compare ? [t('reports.previous')] : [])]} rows={rows} />
       </CardContent>
     </Card>
   )

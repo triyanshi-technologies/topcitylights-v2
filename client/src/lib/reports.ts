@@ -13,11 +13,19 @@ export interface Slice {
   name: string | null
   total: number
   added: number
+  addedBefore: number
 }
+export interface Bucket {
+  start: string
+  added: number
+  followUps: number
+}
+/** `previous` and `before` are the period it is compared with, whichever dates that has. */
 export interface Report {
   period: { from: string; to: string; previousFrom: string; previousTo: string; unit: 'day' | 'week' | 'month'; quietDays: number }
   totals: { customers: number; quiet: number; added: Change; followUps: Change; contacted: Change }
-  trend: { start: string; added: number; followUps: number }[]
+  trend: Bucket[]
+  previousTrend: Bucket[]
   kinds: ({ kind: NoteKind } & Change)[]
   breakdown: Record<'type' | 'source' | 'grade' | 'businessType' | 'country', Slice[]>
   team: {
@@ -25,11 +33,13 @@ export interface Report {
     name: string | null
     customers: number
     added: number
+    addedBefore: number
     quiet: number
     kinds: Partial<Record<NoteKind, number>>
     followUps: number
+    followUpsBefore: number
   }[]
-  products: { id: string; name: string; sku: string; customers: number; added: number }[]
+  products: { id: string; name: string; sku: string; customers: number; added: number; addedBefore: number }[]
   quiet: { id: string; code: string; name: string; lastActivityAt: string; owner: { id: string; name: string } }[]
 }
 
@@ -60,9 +70,17 @@ export function presetRange(preset: Preset, today = new Date()): Range {
   }
 }
 
-/** While another period loads, the old figures stay on screen. Under the customers key, so a saved customer refreshes them. */
-export function useReport(range: Range, { ownerId, enabled = true }: { ownerId?: string; enabled?: boolean } = {}) {
-  const path = `/reports/summary${qs({ ...range, ownerId })}`
+/** The same days a year earlier; 29 February becomes the 28th. */
+export function yearBefore({ from, to }: Range): Range {
+  const back = (day: string) => `${Number(day.slice(0, 4)) - 1}${day.slice(4)}`.replace('-02-29', '-02-28')
+  return { from: back(from), to: back(to) }
+}
+
+export const daysIn = ({ from, to }: Range) => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
+
+/** `compare` is any other period; without it the server takes the equally long one just before. While another period loads, the old figures stay on screen. Under the customers key, so a saved customer refreshes them. */
+export function useReport(range: Range, { compare, ownerId, enabled = true }: { compare?: Range; ownerId?: string; enabled?: boolean } = {}) {
+  const path = `/reports/summary${qs({ ...range, compareFrom: compare?.from, compareTo: compare?.to, ownerId })}`
   return useQuery({
     queryKey: ['customers', 'report', path],
     queryFn: ({ signal }) => api.get<Report>(path, signal),

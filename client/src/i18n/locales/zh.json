@@ -53,7 +53,7 @@
   },
   "dashboard": {
     "title": "仪表盘",
-    "welcomeDescription": "欢迎回来，{{name}}。以下是最近 30 天的情况",
+    "welcomeDescription": "欢迎回来，{{name}}。以下是最近 30 天与前 30 天的对比",
     "myCustomers": "我的客户",
     "recentCustomersTitle": "最近活跃的客户",
     "recentCustomersDescription": "最新的跟进与修改",
@@ -87,7 +87,7 @@
     "downloadCsv": "下载 CSV",
     "print": "打印或存为 PDF",
     "compared": "{{period}}，对比 {{previous}}",
-    "versus": "上期 {{value}}",
+    "versus": "对比 {{value}}",
     "nothing": "暂无数据",
     "asTable": "以表格显示",
     "customers": "客户总数",
@@ -98,7 +98,7 @@
     "quiet": "待跟进",
     "quietNote": "{{days}} 天无活动",
     "byKind": "按方式统计跟进",
-    "previous": "上期",
+    "previous": "对比期",
     "perDay": "按天",
     "perWeek": "按周",
     "perMonth": "按月",
@@ -122,7 +122,14 @@
     "quietTitle": "最久未跟进的客户",
     "quietDescription": "超过 {{days}} 天没有跟进或变更",
     "quietEmpty": "所有客户在最近 {{days}} 天内均有活动",
-    "viewAll": "查看全部"
+    "viewAll": "查看全部",
+    "compareWith": "对比时间段",
+    "compare": {
+      "previous": "上一时间段",
+      "lastYear": "去年同期",
+      "custom": "自定义日期"
+    },
+    "lengths": "{{days}} 天对比 {{previousDays}} 天"
   },
   "notFound": {
     "code": "404",
